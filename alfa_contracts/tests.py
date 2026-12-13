@@ -463,26 +463,33 @@ class GpdContractsTests(TestCase):
         self.assertContains(profile, reverse('gpd:detail', args=[self.contract.pk]))
 
     def test_medical_date_from_contractor_row(self):
-        from deadline_control.models import HarmfulFactor
+        from deadline_control.models import HarmfulFactor, PositionMedicalFactor
+        from .models import ContractorMedical
         person = self.make_contractor()
-        factor = HarmfulFactor.objects.create(short_name='Тестовый фактор', full_name='Тестовый фактор', periodicity=12)
         self.client.force_login(self.alfa)
         url = reverse('gpd:contractor_medical', args=[person.pk])
         self.assertEqual(self.client.post(url, {'date': ''}).status_code, 400)
         future = (timezone.localdate() + timedelta(days=1)).isoformat()
         self.assertEqual(self.client.post(url, {'date': future}).status_code, 400)
-        # у должности нет факторов — нужно выбрать
+        # у должности нет факторов — фактор не спрашиваем, медосмотр подрядчика раз в 24 месяца
         response = self.client.post(url, {'date': '2026-06-01'})
-        self.assertTrue(response.json()['need_factor'])
-        response = self.client.post(url, {'date': '2026-06-01', 'harmful_factor': factor.pk})
         self.assertEqual(response.status_code, 200)
+        medical = ContractorMedical.objects.get(employee=person)
+        self.assertEqual((str(medical.date_completed), str(medical.next_date)), ('2026-06-01', '2028-06-01'))
+        self.assertEqual(self.client.post(url, {'date': '2026-07-01'}).status_code, 200)
+        self.assertEqual(ContractorMedical.objects.filter(employee=person).count(), 1)
+        rows = self.client.get(reverse('gpd:contractors')).context['rows']
+        row = next(r for r in rows if r['person'].pk == person.pk)
+        self.assertEqual(str(row['medical_last']), '2026-07-01')
+        self.assertEqual(row['medical'][0], 'active')
+
+        # фактор у должности есть — дата уходит в общие медосмотры
+        factor = HarmfulFactor.objects.create(short_name='Тестовый фактор', full_name='Тестовый фактор', periodicity=12)
+        PositionMedicalFactor.objects.create(position=person.position, harmful_factor=factor)
+        self.assertEqual(self.client.post(url, {'date': '2026-08-01'}).status_code, 200)
         exam = person.medical_examinations.get()
-        self.assertEqual((str(exam.date_completed), str(exam.next_date)), ('2026-06-01', '2027-06-01'))
-        # повторно фактор не нужен — дата обновляет существующую запись
-        response = self.client.post(url, {'date': '2026-07-01'})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(person.medical_examinations.count(), 1)
-        self.assertEqual(str(person.medical_examinations.get().next_date), '2027-07-01')
+        self.assertEqual((str(exam.date_completed), str(exam.next_date)), ('2026-08-01', '2027-08-01'))
+
         # чужого подрядчика не тронуть
         other = make_org('Чужая')
         stranger = Employee.objects.create(
@@ -490,6 +497,15 @@ class GpdContractsTests(TestCase):
             full_name_nominative='Чужой', contract_type='contractor',
         )
         self.assertEqual(self.client.post(reverse('gpd:contractor_medical', args=[stranger.pk]), {'date': '2026-06-01'}).status_code, 404)
+
+    def test_requisites_hint_lists_missing(self):
+        person = self.make_contractor()
+        Employee.objects.filter(pk=person.pk).update(personal_id='ИН', phone='1')
+        self.client.force_login(self.alfa)
+        response = self.client.get(reverse('gpd:contractors'))
+        self.assertContains(response, 'Не хватает: расчётный счёт, адрес.')
+        Employee.objects.filter(pk=person.pk).update(bank_account='BY', place_of_residence='г. Минск')
+        self.assertContains(self.client.get(reverse('gpd:contractors')), 'Все реквизиты для договора заполнены')
 
     def test_contract_documents_zip(self):
         import zipfile

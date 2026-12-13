@@ -16,7 +16,19 @@
 .gpd-medical { min-width:230px; }
 .gpd-medical-input { display:flex; gap:4px; margin-top:6px; }
 .gpd-medical-input input[type=date] { max-width:145px; }
-.gpd-medical-input select { max-width:150px; }
+.gpd-medical-view { display:none; align-items:center; gap:6px; flex-wrap:wrap; }
+.gpd-medical.is-done .gpd-medical-view { display:flex; }
+.gpd-medical.is-done .gpd-medical-input { display:none; }
+.gpd-medical:not(.is-done) .js-medical-state { display:inline-block; margin-bottom:2px; }
+.gpd-medical:not(.is-done) .gpd-medical-view { display:flex; }
+.gpd-medical:not(.is-done) .js-medical-edit, .gpd-medical:not(.is-done) .js-medical-last:empty { display:none; }
+.gpd-medical .js-medical-last { width:100%; margin-top:0; }
+.gpd-link-btn { border:none; background:none; padding:0 2px; cursor:pointer; font-size:.9rem; line-height:1; opacity:.6; }
+.gpd-link-btn:hover { opacity:1; }
+.gpd-tip { position:relative; cursor:help; text-decoration:none; }
+a.gpd-tip { cursor:pointer; }
+.gpd-tip:hover::after, .gpd-tip:focus::after { content:attr(data-tip); position:absolute; left:0; top:calc(100% + 6px); z-index:20; width:max-content; max-width:280px; white-space:normal; background:#2c3e50; color:#fff; font-size:.78rem; font-weight:500; line-height:1.35; padding:7px 10px; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.18); }
+.gpd-tip:hover::before, .gpd-tip:focus::before { content:''; position:absolute; left:14px; top:calc(100% + 1px); border:5px solid transparent; border-bottom-color:#2c3e50; z-index:21; }
 .gpd-section-title { font-weight:600; color:#2c3e50; margin:18px 0 8px; }
 .gpd-doc-head { padding:12px 16px; background:#f8f9fa; border-radius:8px; margin-bottom:8px; }
 .gpd-doc-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:8px; }

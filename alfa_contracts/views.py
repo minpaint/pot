@@ -11,7 +11,8 @@ from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.core.paginator import Paginator
-from django.db.models import Count, Exists, Min, OuterRef, Q
+from django.db.models import Count, Exists, Max, Min, OuterRef, Q
+from django.db.models.functions import Coalesce
 import zipfile
 from io import BytesIO
 
@@ -20,7 +21,7 @@ from .forms import (
     ActForm, ContractForm, ContractorForm, ContractTemplateForm, CustomerProfileForm,
     contractor_queryset, user_organizations,
 )
-from .models import Act, Contract, ContractTemplate, CustomerProfile
+from .models import Act, Contract, ContractorMedical, ContractTemplate, CustomerProfile
 
 UPCOMING_DAYS = 14
 
@@ -329,12 +330,23 @@ def template_file(request, pk):
 MEDICAL_SOON_DAYS = 30
 
 
-def medical_state(next_date, records, today):
+REQUISITE_LABELS = [
+    ('personal_id', 'идентификационный номер'),
+    ('bank_account', 'расчётный счёт'),
+    ('place_of_residence', 'адрес'),
+    ('phone', 'телефон'),
+]
+
+
+def missing_requisites(employee):
+    """Реквизиты для договора, которых нет в карточке подрядчика."""
+    return [label for name, label in REQUISITE_LABELS if not getattr(employee, name)]
+
+
+def medical_state(next_date, today):
     """(код для бейджа, подпись) состояния медосмотра подрядчика."""
-    if not records:
-        return 'muted', 'не заведён'
     if not next_date:
-        return 'upcoming', 'нужно пройти'
+        return 'muted', 'не пройден'
     if next_date < today:
         return 'overdue', f'просрочен с {next_date:%d.%m.%Y}'
     if next_date <= today + timedelta(days=MEDICAL_SOON_DAYS):
@@ -364,11 +376,16 @@ def contractors(request):
     )
     ending_contract = active_contract.filter(end_date__lte=today + timedelta(days=UPCOMING_DAYS))
     live_exams = Q(medical_examinations__is_disabled=False)
-    people = contractor_queryset(organizations).select_related('organization', 'position').annotate(
+    # Медосмотр: общие записи по факторам должности, а без факторов — запись раздела договоров
+    people = contractor_queryset(organizations).select_related('organization', 'position', 'gpd_medical').annotate(
         contracts_total=Count('alfa_contracts', distinct=True),
-        medical_next=Min('medical_examinations__next_date', filter=live_exams),
+        system_next=Min('medical_examinations__next_date', filter=live_exams),
+        system_last=Max('medical_examinations__date_completed', filter=live_exams),
         medical_records=Count('medical_examinations', filter=live_exams, distinct=True),
         has_active=Exists(active_contract), is_ending=Exists(ending_contract),
+    ).annotate(
+        medical_next=Coalesce('system_next', 'gpd_medical__next_date'),
+        medical_last=Coalesce('system_last', 'gpd_medical__date_completed'),
     )
     f = {
         'q': request.GET.get('q', '').strip(),
@@ -388,7 +405,7 @@ def contractors(request):
     people = {
         'overdue': lambda: people.filter(medical_next__lt=today),
         'soon': lambda: people.filter(medical_next__gte=today, medical_next__lte=today + timedelta(days=MEDICAL_SOON_DAYS)),
-        'missing': lambda: people.filter(Q(medical_records=0) | Q(medical_next__isnull=True)),
+        'missing': lambda: people.filter(medical_next__isnull=True),
     }.get(f['medical'], lambda: people)()
 
     page = Paginator(people, 50).get_page(request.GET.get('page'))
@@ -399,16 +416,15 @@ def contractors(request):
         rows.append({
             'person': person, 'contract': contract,
             'contract_active': bool(contract and contract.status == 'signed' and contract.start_date <= today <= contract.end_date),
-            'medical': medical_state(person.medical_next, person.medical_records, today),
-            'requisites_ok': bool(person.personal_id and person.bank_account),
+            'medical': medical_state(person.medical_next, today),
+            'medical_last': person.medical_last,
+            'requisites_missing': missing_requisites(person),
         })
     params = request.GET.copy()
     params.pop('page', None)
-    from deadline_control.models import HarmfulFactor
     return render(request, 'alfa_contracts/contractors.html', {
         'rows': rows, 'page': page, 'f': f, 'querystring': params.urlencode(),
         'has_filters': any(f.values()), 'today': today,
-        'factors': HarmfulFactor.objects.order_by('short_name'),
         'show_organization': len(organizations) > 1, 'active_tab': 'contractors',
     })
 
@@ -416,8 +432,12 @@ def contractors(request):
 @gpd_access
 @require_POST
 def contractor_medical(request, pk):
-    """Дата прохождения медосмотра из строки подрядчика — в общую систему медосмотров."""
-    from deadline_control.models import EmployeeMedicalExamination, HarmfulFactor
+    """Дата прохождения медосмотра из строки подрядчика.
+
+    Есть вредные факторы у должности — дата пишется в общие медосмотры, как при вводе
+    в разделе «Медосмотры»; нет — в медосмотр подрядчика (раз в 24 месяца).
+    """
+    from deadline_control.models import EmployeeMedicalExamination
     from directory.signals import get_harmful_factors_for_position
 
     employee = get_object_or_404(contractor_queryset(user_organizations(request.user)), pk=pk)
@@ -429,28 +449,21 @@ def contractor_medical(request, pk):
         return JsonResponse({'error': 'Дата медосмотра не может быть в будущем.'}, status=400)
 
     with transaction.atomic():
-        # Факторы должности — как при массовом вводе дат в разделе «Медосмотры»
         for factor in get_harmful_factors_for_position(employee.position):
             EmployeeMedicalExamination.objects.get_or_create(employee=employee, harmful_factor=factor)
-        exams = list(employee.medical_examinations.filter(is_disabled=False).select_related('harmful_factor'))
-        if not exams:
-            factor_id = request.POST.get('harmful_factor', '')
-            factor = HarmfulFactor.objects.filter(pk=factor_id).first() if factor_id.isdigit() else None
-            if not factor:
-                return JsonResponse({
-                    'error': 'У должности нет вредных факторов — выберите, по какому фактору медосмотр.',
-                    'need_factor': True,
-                }, status=400)
-            exams = [EmployeeMedicalExamination.objects.create(employee=employee, harmful_factor=factor)]
-        for exam in exams:
-            exam.perform_examination(exam_date)
+        exams = list(employee.medical_examinations.filter(is_disabled=False))
+        if exams:
+            for exam in exams:
+                exam.perform_examination(exam_date)
+            next_date = min(exam.next_date for exam in exams)
+        else:
+            next_date = EmployeeMedicalExamination._add_months(exam_date, ContractorMedical.PERIOD_MONTHS)
+            ContractorMedical.objects.update_or_create(
+                employee=employee, defaults={'date_completed': exam_date, 'next_date': next_date},
+            )
 
-    next_date = min(exam.next_date for exam in exams if exam.next_date)
-    code, label = medical_state(next_date, len(exams), today)
-    return JsonResponse({
-        'code': code, 'label': label, 'date': exam_date.strftime('%d.%m.%Y'),
-        'factors': ', '.join(exam.harmful_factor.short_name for exam in exams),
-    })
+    code, label = medical_state(next_date, today)
+    return JsonResponse({'code': code, 'label': label, 'date': exam_date.strftime('%d.%m.%Y')})
 
 
 @gpd_access

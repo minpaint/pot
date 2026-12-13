@@ -105,6 +105,28 @@ class ContractTemplate(models.Model):
         return self.name
 
 
+class ContractorMedical(models.Model):
+    """Медосмотр подрядчика, у должности которого нет вредных факторов.
+
+    Если факторы у должности есть, дата пишется в общие медосмотры (EmployeeMedicalExamination).
+    """
+    PERIOD_MONTHS = 24  # как у всех факторов в справочнике медосмотров
+
+    employee = models.OneToOneField(
+        'directory.Employee', verbose_name='Подрядчик', on_delete=models.CASCADE, related_name='gpd_medical',
+    )
+    date_completed = models.DateField('Дата прохождения')
+    next_date = models.DateField('Следующий медосмотр', db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Медосмотр подрядчика'
+        verbose_name_plural = 'Медосмотры подрядчиков'
+
+    def __str__(self):
+        return f'{self.employee} — {self.date_completed:%d.%m.%Y}'
+
+
 class Contract(models.Model):
     TEMPLATE_CHOICES = [('wb', 'WB'), ('ozon', 'ОЗОН'), ('orsha', 'Орша')]
     STATUS_CHOICES = [('draft', 'Черновик'), ('signed', 'Заключён'), ('terminated', 'Расторгнут')]

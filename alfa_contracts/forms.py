@@ -199,12 +199,16 @@ class ContractorForm(OrganizationChoiceMixin, forms.Form):
 class CustomerProfileForm(forms.ModelForm):
     # Короткие подписи в одну строку; примеры — подсказкой внутри поля
     LABELS = {
-        'name': 'Полное наименование',
-        'representative': 'Представитель (в лице кого?)',
-        'basis': 'Действует на основании (чего?)',
-        'signer_position': 'Должность подписанта',
-        'signature_name': 'Подпись (Фамилия И.О.)',
-        'city': 'Место составления',
+        'name': '🏢 Полное наименование',
+        'unp': '🔢 УНП',
+        'address': '📍 Юридический адрес',
+        'bank_account': '💳 Расчётный счёт',
+        'bank': '🏦 Банк и БИК',
+        'representative': '👤 В лице кого?',
+        'basis': '📜 На основании чего?',
+        'signer_position': '💼 Должность подписанта',
+        'signature_name': '🖊️ Подпись (Фамилия И.О.)',
+        'city': '📌 Место составления',
     }
     PLACEHOLDERS = {
         'name': 'Общество с ограниченной ответственностью «Ромашка»',

@@ -18,25 +18,58 @@
             {% csrf_token %}
             <input type="hidden" name="org" value="{{ organization.pk }}">
             <div class="gpd-block">
-                <h2 class="gpd-block-title">🏢 Реквизиты заказчика{% if not profile_saved %} <span class="gpd-badge gpd-badge-upcoming">не заполнены</span>{% endif %}</h2>
+                <h2 class="gpd-block-title gpd-block-title-flex">
+                    <span>🧾 Реквизиты заказчика</span>
+                    <span class="gpd-badge {% if profile_saved %}gpd-badge-active{% else %}gpd-badge-upcoming{% endif %}" id="profile-progress">{% if profile_saved %}сохранены{% else %}не заполнены{% endif %}</span>
+                </h2>
                 <div class="gpd-block-body">
                     {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-                    <div class="gpd-grid-4">
-                        <div class="span-3">{% include 'alfa_contracts/_field.html' with field=form.name %}</div>
-                        {% include 'alfa_contracts/_field.html' with field=form.unp %}
-                        <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.address %}</div>
-                        {% include 'alfa_contracts/_field.html' with field=form.bank_account %}
-                        {% include 'alfa_contracts/_field.html' with field=form.bank %}
+                    <div class="gpd-requisites">
+                        <div class="gpd-requisites-fields" id="profile-fields">
+                            <div class="gpd-section">
+                                <div class="gpd-section-head"><span class="gpd-section-icon">🏢</span><div><strong>Организация</strong><small>Как заказчик называется в договоре</small></div></div>
+                                <div class="gpd-grid-4">
+                                    <div class="span-3">{% include 'alfa_contracts/_field.html' with field=form.name %}</div>
+                                    {% include 'alfa_contracts/_field.html' with field=form.unp %}
+                                    <div class="span-4">{% include 'alfa_contracts/_field.html' with field=form.address %}</div>
+                                </div>
+                            </div>
+                            <div class="gpd-section">
+                                <div class="gpd-section-head"><span class="gpd-section-icon">🏦</span><div><strong>Банк</strong><small>Для блока реквизитов в конце договора</small></div></div>
+                                <div class="gpd-grid-4">
+                                    <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.bank_account %}</div>
+                                    <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.bank %}</div>
+                                </div>
+                            </div>
+                            <div class="gpd-section">
+                                <div class="gpd-section-head"><span class="gpd-section-icon">✍️</span><div><strong>Кто подписывает</strong><small>«В лице …» и «на основании …» — так, как звучит в тексте договора</small></div></div>
+                                <div class="gpd-grid-4">
+                                    <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.representative %}</div>
+                                    <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.basis %}</div>
+                                    <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.signer_position %}</div>
+                                    {% include 'alfa_contracts/_field.html' with field=form.signature_name %}
+                                    {% include 'alfa_contracts/_field.html' with field=form.city %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <aside class="gpd-preview" aria-live="polite">
+                            <div class="gpd-preview-title">👁️ Так это будет в договоре</div>
+                            <div class="gpd-preview-paper">
+                                <div class="gpd-preview-city"><span data-preview="city"></span></div>
+                                <p><span data-preview="name"></span>, в дальнейшем именуемое «Заказчик», в лице <span data-preview="representative"></span>, действующего на основании <span data-preview="basis"></span>, с одной стороны, и …</p>
+                                <div class="gpd-preview-req">
+                                    <div class="gpd-preview-label">ЗАКАЗЧИК</div>
+                                    <div data-preview="name"></div>
+                                    <div data-preview="address"></div>
+                                    <div>р/с <span data-preview="bank_account"></span></div>
+                                    <div data-preview="bank"></div>
+                                    <div>УНП <span data-preview="unp"></span></div>
+                                    <div class="gpd-preview-sign"><span data-preview="signer_position"></span><span class="gpd-preview-line"></span><span data-preview="signature_name"></span></div>
+                                </div>
+                            </div>
+                        </aside>
                     </div>
-                    <div class="gpd-subtitle">✍️ Кто подписывает</div>
-                    <div class="gpd-grid-4">
-                        <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.representative %}</div>
-                        <div class="span-2">{% include 'alfa_contracts/_field.html' with field=form.basis %}</div>
-                        {% include 'alfa_contracts/_field.html' with field=form.signer_position %}
-                        {% include 'alfa_contracts/_field.html' with field=form.signature_name %}
-                        {% include 'alfa_contracts/_field.html' with field=form.city %}
-                    </div>
-                    <div class="gpd-help mt-2">«В лице …» и «на основании …» пишутся так, как они звучат в тексте договора.</div>
                     <div class="gpd-actions mt-3"><button class="btn btn-primary btn-sm" type="submit">💾 Сохранить реквизиты</button></div>
                 </div>
             </div>
@@ -86,4 +119,31 @@
         </div>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const box = document.getElementById('profile-fields');
+    if (!box) return;
+    const inputs = box.querySelectorAll('input, textarea');
+    const progress = document.getElementById('profile-progress');
+    const update = () => {
+        let filled = 0;
+        inputs.forEach(input => {
+            const name = input.name;
+            const value = input.value.trim();
+            if (value) filled += 1;
+            document.querySelectorAll('[data-preview="' + name + '"]').forEach(el => {
+                el.textContent = value || '…';
+                el.classList.toggle('gpd-preview-empty', !value);
+            });
+        });
+        progress.textContent = 'заполнено ' + filled + ' из ' + inputs.length;
+        progress.className = 'gpd-badge ' + (filled === inputs.length ? 'gpd-badge-active' : 'gpd-badge-upcoming');
+    };
+    box.addEventListener('input', update);
+    update();
+})();
+</script>
 {% endblock %}

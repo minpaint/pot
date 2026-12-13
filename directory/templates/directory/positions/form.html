@@ -257,7 +257,11 @@
 .pf-badge-own { background: #e3eef8; color: #1a5276; }
 .pf-badge-ref { background: #f0f0f0; color: #6c757d; }
 .pf-norm-list { list-style: none; margin: 0 0 8px; padding: 0; max-height: 240px; overflow-y: auto; }
-.pf-norm-list li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f5f5f5; font-size: 0.85rem; }
+.pf-norm-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f5f5f5; font-size: 0.85rem; }
+.pf-norm-list { overflow-x: hidden; }
+.pf-norm-list .pf-norm-name { flex: 1 1 auto; }
+.pf-norm-list .pf-norm-meta { flex: 0 0 auto; }
+.pf-norm-group { font-size: 0.75rem; font-weight: 600; color: #6c757d; margin: 8px 0 2px; line-height: 1.3; }
 .pf-norm-list li:last-child { border-bottom: none; }
 .pf-norm-name { color: #2c3e50; min-width: 0; }
 .pf-norm-meta { color: #9aa0ac; white-space: nowrap; font-size: 0.8rem; }
@@ -268,6 +272,33 @@
 .pf-factor:hover { background: #f0f7ff; }
 .pf-factor input { width: 16px; height: 16px; flex-shrink: 0; margin: 0; }
 .pf-height { padding: 6px 0 0; }
+/* ── Окно норм СИЗ ── */
+.pf-modal { position: fixed; inset: 0; z-index: 1060; background: rgba(44,62,80,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow-y: auto; }
+.pf-modal[hidden] { display: none; }
+.pf-modal-box { background: #fff; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.25); width: 100%; max-width: 860px; overflow: hidden; }
+.pf-modal-head { background: linear-gradient(135deg, #2c3e50 0%, #3498db 100%); color: #fff; padding: 12px 18px; font-weight: 600; display: flex; align-items: center; }
+.pf-modal-close { margin-left: auto; background: none; border: none; color: #fff; font-size: 1.1rem; cursor: pointer; opacity: .8; }
+.pf-modal-close:hover { opacity: 1; }
+.pf-modal-body { padding: 14px 18px; max-height: 65vh; overflow-y: auto; }
+.pf-modal-foot { display: flex; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid #eee; background: #fafafa; }
+.pf-modal-error { color: #c0392b; font-size: 0.85rem; margin-top: 8px; }
+.pf-siz-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.pf-siz-table th { padding: 6px 8px; font-size: 0.72rem; text-transform: uppercase; letter-spacing: .3px; color: #9aa0ac; font-weight: 600; border-bottom: 2px solid #f0f0f0; text-align: left; }
+.pf-siz-table td { padding: 4px 8px; border-bottom: 1px solid #f5f5f5; vertical-align: middle; }
+.pf-siz-table select, .pf-siz-table input { width: 100%; height: 32px; border: 1px solid #ced4da; border-radius: 6px; padding: 3px 8px; font-size: 0.86rem; }
+.pf-siz-table .pf-col-qty { width: 80px; }
+.pf-th-hint { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.pf-row-del { background: none; border: none; cursor: pointer; opacity: .6; font-size: 1rem; }
+.pf-row-del:hover { opacity: 1; }
+@media (max-width: 767px) {
+    .pf-modal { padding: 0; }
+    .pf-modal-box { border-radius: 0; min-height: 100vh; }
+    .pf-siz-table thead { display: none; }
+    .pf-siz-table tr { display: block; border-bottom: 1px solid #eee; padding: 6px 0; }
+    .pf-siz-table td { display: block; border: none; padding: 3px 0; }
+    .pf-modal-foot { flex-wrap: wrap; }
+    .pf-modal-foot .btn { flex: 1; }
+}
 @media (max-width: 1199px) {
     .pf-norms { grid-template-columns: 1fr; }
 }
@@ -357,27 +388,15 @@
 
                 <div class="pf-norms">
                     <!-- Нормы СИЗ -->
-                    <div class="pf-card">
+                    <div class="pf-card" id="siz-card">
                         <div class="pf-card-header">🛡️ Нормы СИЗ
-                            {% if object %}<span class="pf-card-tools">
-                                <a href="{% url 'directory:siz:siznorm_create' %}?position_id={{ object.pk }}" class="pf-tool-btn" title="Добавить норму выдачи СИЗ">➕ Добавить</a>
-                                {% if user.is_staff %}<a href="{% url 'admin:directory_position_change' object.pk %}" class="pf-tool-btn" title="Изменить нормы СИЗ должности">✏️ Изменить</a>{% endif %}
-                            </span>{% endif %}
+                            {% if object %}<span class="pf-card-tools"><button type="button" class="pf-tool-btn" id="siz-edit">✏️ Изменить</button></span>{% endif %}
                         </div>
                         <div class="pf-card-body">
                             {% if not object %}
-                            <div class="pf-empty">Нормы появятся после сохранения должности.</div>
-                            {% elif siz_info.source == 'not_required' %}
-                            <div class="pf-empty">🚫 СИЗ для должности не требуются.</div>
-                            {% elif siz_info.items %}
-                            <div class="pf-norm-source">{% if siz_info.source == 'own' %}<span class="pf-badge pf-badge-own">свои нормы должности</span>{% else %}<span class="pf-badge pf-badge-ref">из справочника профессий</span>{% endif %}</div>
-                            <ul class="pf-norm-list">
-                                {% for norm in siz_info.items %}
-                                <li><span class="pf-norm-name">{{ norm.siz.name }}</span><span class="pf-norm-meta">{{ norm.quantity }} {{ norm.siz.unit }}{% if norm.siz.wear_period %} · {{ norm.siz.wear_period }} мес.{% endif %}{% if norm.condition %} · {{ norm.condition }}{% endif %}</span></li>
-                                {% endfor %}
-                            </ul>
+                            <div class="pf-empty">Нормы можно задать после сохранения должности.</div>
                             {% else %}
-                            <div class="pf-empty">{% if object.siz_norms_overridden %}🚫 СИЗ не положены (нормы переопределены без СИЗ).{% else %}Норм СИЗ нет ни у должности, ни в справочнике профессий.{% endif %}</div>
+                            <div id="siz-list"></div>
                             {% endif %}
                             <div class="pf-checks-inline pf-norm-flags">
                                 {% include 'directory/positions/_pf_check.html' with field=form.requires_siz label="Требуются СИЗ" %}
@@ -453,6 +472,34 @@
             </div>
         </div>
 
+        {% if object %}
+        <!-- Окно: нормы СИЗ должности -->
+        <div class="pf-modal" id="siz-modal" hidden>
+            <div class="pf-modal-box" role="dialog" aria-modal="true" aria-labelledby="siz-modal-title">
+                <div class="pf-modal-head">
+                    <span id="siz-modal-title">🛡️ Нормы СИЗ · {{ object.position_name }}</span>
+                    <button type="button" class="pf-modal-close" data-close aria-label="Закрыть">✕</button>
+                </div>
+                <div class="pf-modal-body">
+                    <div class="pf-hint mb-2" id="siz-modal-note"></div>
+                    <table class="pf-siz-table">
+                        <thead><tr><th>СИЗ</th><th class="pf-col-qty">Кол-во</th><th>Условие выдачи <span class="pf-th-hint">пусто — основная норма</span></th><th></th></tr></thead>
+                        <tbody id="siz-rows"></tbody>
+                    </table>
+                    <button type="button" class="pf-tool-btn mt-2" id="siz-add-row">➕ Добавить СИЗ</button>
+                    <datalist id="siz-conditions"></datalist>
+                    <div class="pf-modal-error" id="siz-error" role="alert"></div>
+                </div>
+                <div class="pf-modal-foot">
+                    <button type="button" class="btn btn-sm btn-primary" id="siz-save" data-url="{% url 'directory:positions:position_siz_norms_save' object.pk %}">💾 Сохранить нормы</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-close>Отмена</button>
+                    <span class="pf-hint ms-auto">Нормы сохраняются сразу, отдельно от формы должности.</span>
+                </div>
+            </div>
+        </div>
+        {{ siz_editor|json_script:"siz-editor-data" }}
+        {% endif %}
+
         <div class="pf-actions">
             <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
             <a href="{% url 'directory:positions:position_list' %}" class="btn btn-sm btn-secondary">← Назад</a>
@@ -466,6 +513,145 @@
 
 {% block extra_js %}
 {{ form.media.js }}
+<script>
+// Нормы СИЗ: список на форме и окно редактирования без админки
+(function () {
+    const dataNode = document.getElementById('siz-editor-data');
+    if (!dataNode) return;
+    const editor = JSON.parse(dataNode.textContent);
+    const catalog = editor.catalog;
+    const byId = Object.fromEntries(catalog.map(item => [item.id, item]));
+    const list = document.getElementById('siz-list');
+    const modal = document.getElementById('siz-modal');
+    const rows = document.getElementById('siz-rows');
+    const errorBox = document.getElementById('siz-error');
+    const el = (tag, props = {}, children = []) => {
+        const node = Object.assign(document.createElement(tag), props);
+        children.forEach(child => node.append(child));
+        return node;
+    };
+
+    // Список на форме: основная норма, затем группы по условиям выдачи
+    const renderList = () => {
+        list.replaceChildren();
+        const norms = editor.norms;
+        if (!norms.length) {
+            list.append(el('div', {className: 'pf-empty', textContent: editor.source === 'not_required'
+                ? '🚫 СИЗ для должности не требуются.'
+                : (editor.source === 'own' || editor.overridden ? '🚫 СИЗ не положены (свои нормы без СИЗ).' : 'Норм СИЗ нет ни у должности, ни в справочнике профессий.')}));
+            return;
+        }
+        const own = editor.source === 'own';
+        list.append(el('div', {className: 'pf-norm-source'}, [el('span', {
+            className: 'pf-badge ' + (own ? 'pf-badge-own' : 'pf-badge-ref'),
+            textContent: own ? 'свои нормы должности' : 'из справочника профессий',
+        })]));
+        const ul = el('ul', {className: 'pf-norm-list'});
+        let condition = null;
+        norms.forEach(norm => {
+            if (norm.condition !== condition) {
+                condition = norm.condition;
+                if (condition) ul.append(el('li', {className: 'pf-norm-group', textContent: condition}));
+            }
+            const meta = norm.quantity + ' ' + (norm.unit || 'шт.') + (norm.wear_period ? ' · ' + norm.wear_period + ' мес.' : '');
+            ul.append(el('li', {}, [
+                el('span', {className: 'pf-norm-name', textContent: norm.siz_name}),
+                el('span', {className: 'pf-norm-meta', textContent: meta}),
+            ]));
+        });
+        list.append(ul);
+    };
+
+    const sizSelect = value => {
+        const select = el('select', {className: 'js-siz'}, [el('option', {value: '', textContent: 'Выберите СИЗ…'})]);
+        catalog.forEach(item => select.append(el('option', {value: item.id, textContent: item.name})));
+        select.value = value || '';
+        return select;
+    };
+    const addRow = (norm = {}) => {
+        const row = el('tr', {}, [
+            el('td', {}, [sizSelect(norm.siz)]),
+            el('td', {className: 'pf-col-qty'}, [el('input', {type: 'number', min: 1, value: norm.quantity || 1, className: 'js-qty'})]),
+            el('td', {}, [el('input', {type: 'text', value: norm.condition || '', className: 'js-condition', maxLength: 255})]),
+            el('td', {}, [el('button', {type: 'button', className: 'pf-row-del', title: 'Убрать', textContent: '🗑️'})]),
+        ]);
+        row.querySelector('.js-condition').setAttribute('list', 'siz-conditions');
+        row.dataset.id = norm.id || '';
+        rows.append(row);
+        return row;
+    };
+    rows.addEventListener('click', event => {
+        if (event.target.classList.contains('pf-row-del')) event.target.closest('tr').remove();
+    });
+    document.getElementById('siz-add-row').addEventListener('click', () => addRow().querySelector('select').focus());
+
+    const openModal = () => {
+        rows.replaceChildren();
+        errorBox.textContent = '';
+        editor.norms.forEach(addRow);
+        if (!editor.norms.length) addRow();
+        const conditions = [...new Set(editor.norms.map(norm => norm.condition).filter(Boolean))];
+        document.getElementById('siz-conditions').replaceChildren(...conditions.map(value => el('option', {value})));
+        document.getElementById('siz-modal-note').textContent = editor.source === 'own'
+            ? 'Свои нормы должности.'
+            : 'Сейчас действуют нормы из справочника профессий — они подставлены для правки. После сохранения у должности будут свои нормы.';
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+    };
+    const closeModal = () => { modal.hidden = true; document.body.style.overflow = ''; };
+    document.getElementById('siz-edit').addEventListener('click', openModal);
+    modal.addEventListener('click', event => {
+        if (event.target === modal || event.target.hasAttribute('data-close')) closeModal();
+    });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.hidden) closeModal(); });
+
+    document.getElementById('siz-save').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const norms = Array.from(rows.querySelectorAll('tr'))
+            .map(row => ({
+                id: row.dataset.id,
+                siz: row.querySelector('.js-siz').value,
+                quantity: row.querySelector('.js-qty').value,
+                condition: row.querySelector('.js-condition').value,
+            }))
+            .filter(norm => norm.siz || norm.condition);
+        if (!norms.length && !confirmEmpty()) return;
+        button.disabled = true;
+        errorBox.textContent = '';
+        try {
+            const response = await fetch(button.dataset.url, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value},
+                body: JSON.stringify({norms}),
+            });
+            const result = await response.json();
+            if (!response.ok) { errorBox.textContent = result.error || 'Не удалось сохранить.'; return; }
+            editor.norms = result.norms;
+            editor.source = 'own';
+            editor.overridden = true;
+            // форма должности не должна вернуть старое значение при сохранении
+            const overridden = document.getElementById('id_siz_norms_overridden');
+            if (overridden) overridden.checked = true;
+            renderList();
+            closeModal();
+        } catch (error) {
+            errorBox.textContent = 'Не удалось сохранить. Проверьте соединение и повторите.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+    // Пустой список означает «СИЗ не положены» — переспросим прямо в окне, без системного диалога
+    let emptyConfirmed = false;
+    const confirmEmpty = () => {
+        if (emptyConfirmed) return true;
+        emptyConfirmed = true;
+        errorBox.textContent = 'Список пуст: должность будет без СИЗ. Нажмите «Сохранить нормы» ещё раз, чтобы подтвердить.';
+        return false;
+    };
+
+    renderList();
+})();
+</script>
 <script>
 // Вредные факторы: просмотр ⇄ выбор галочками
 (function () {

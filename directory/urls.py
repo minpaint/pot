@@ -26,6 +26,7 @@ from .views import (
 )
 from .views.home import HomePageView, IntroductoryBriefingView, SetOrganizationView
 from .views.documents.siz_integration import generate_siz_card_docx_view
+from .views.position_siz import save_position_siz_norms
 
 from deadline_control.views import medical_examination  # 🏥 Импортируем модуль с представлениями медосмотров
 
@@ -117,6 +118,7 @@ position_patterns = [
     path('<int:pk>/update/', PositionUpdateView.as_view(), name='position_update'),
     path('<int:pk>/delete/', PositionDeleteView.as_view(), name='position_delete'),
     path('<int:pk>/update-instructions/', update_position_instructions, name='update_position_instructions'),
+    path('<int:pk>/siz-norms/save/', save_position_siz_norms, name='position_siz_norms_save'),
 ]
 
 # 📄 Документы

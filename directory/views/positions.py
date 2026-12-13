@@ -271,6 +271,14 @@ class PositionUpdateView(LoginRequiredMixin, AccessControlObjectMixin, UpdateVie
         context['can_delete_position'] = _user_can_delete_position(self.request.user)
         context['siz_info'] = position_siz_summary(self.object)
         context['medical_factors'] = position_medical_summary(self.object)
+        from directory.models import SIZ
+        from directory.views.position_siz import norm_items
+        context['siz_editor'] = {
+            'source': context['siz_info']['source'],
+            'overridden': self.object.siz_norms_overridden,
+            'norms': norm_items(context['siz_info']['items']),
+            'catalog': list(SIZ.objects.order_by('name').values('id', 'name', 'unit', 'wear_period')),
+        }
         return context
 
 

@@ -1,14 +1,20 @@
+from datetime import timedelta
+
 from django import forms
 from django.db.models import Q
 from django.core.validators import MinValueValidator
 from directory.models import Employee, Position
 from directory.utils.permissions import AccessControlHelper
 from .models import Act, Contract, ContractTemplate, CustomerProfile
-from .rates import split_net
+from .rates import amount_in_words, split_net
 
 
 class DateInput(forms.DateInput):
+    """Поле даты браузера: значение только в формате ГГГГ-ММ-ДД, иначе поле показывается пустым."""
     input_type = 'date'
+
+    def __init__(self, attrs=None, format='%Y-%m-%d'):
+        super().__init__(attrs, format=format)
 
 
 def user_organizations(user):
@@ -428,3 +434,40 @@ class ActForm(forms.ModelForm):
             field.widget.attrs['class'] = 'form-control'
         self.fields['amount'].validators.append(MinValueValidator(0))
         self.fields['amount'].widget.attrs['min'] = 0
+        self.fields['amount'].widget.attrs['step'] = '0.01'
+        words = self.fields['amount_words']
+        words.required = False
+        words.help_text = 'Заполняется по стоимости; можно поправить.'
+        self.fields['quantity'].help_text = 'Например «12 смен» — стоимость посчитается по ставке договора.'
+
+    ACCEPTED = 'работы выполнены в полном объёме и в установленный срок, приняты Заказчиком'
+
+    @classmethod
+    def initial_for(cls, contract, today):
+        """Новый акт по договору: всё заполнено, сотрудник только проверяет.
+
+        Период — от конца предыдущего акта (или начала договора) до окончания договора,
+        но не позже сегодняшнего дня; стоимость — ставка договора за одну смену.
+        """
+        previous = contract.acts.order_by('-period_end', '-id').first()
+        start = previous.period_end + timedelta(days=1) if previous else contract.start_date
+        end = max(min(contract.end_date, today), start)
+        amount = contract.gross
+        return {
+            'number': str(contract.acts.count() + 1),
+            'date': end, 'period_start': start, 'period_end': end,
+            'description': contract.work_name, 'quantity': '1 смена',
+            'amount': amount, 'amount_words': amount_in_words(amount) if amount is not None else '',
+            'result': cls.ACCEPTED, 'remarks': 'нет',
+        }
+
+    def clean(self):
+        data = super().clean()
+        amount = data.get('amount')
+        if amount is not None:
+            # прописью — по сумме, если её не правили вручную или сумма изменилась
+            previous = self.initial.get('amount')
+            stale = previous is not None and data.get('amount_words') == amount_in_words(previous)
+            if not data.get('amount_words') or (stale and 'amount' in self.changed_data):
+                data['amount_words'] = amount_in_words(amount)
+        return data

@@ -202,8 +202,7 @@ def act_create(request, pk, act_pk=None):
     act = get_object_or_404(Act, pk=act_pk, contract=contract) if act_pk else None
     form = ActForm(
         request.POST or None, instance=act,
-        initial={'period_start': contract.start_date, 'period_end': contract.end_date, 'date': timezone.localdate(),
-                 'description': contract.work_name},
+        initial=None if act else ActForm.initial_for(contract, timezone.localdate()),
     )
     if request.method == 'POST' and form.is_valid():
         act = form.save(commit=False)
@@ -211,7 +210,10 @@ def act_create(request, pk, act_pk=None):
         act.save()
         messages.success(request, 'Акт сохранён.')
         return redirect('gpd:detail', pk=pk)
-    return render(request, 'alfa_contracts/form.html', {'form': form, 'title': 'Акт выполненных работ', 'contract': contract})
+    return render(request, 'alfa_contracts/form.html', {
+        'form': form, 'title': 'Акт выполненных работ', 'contract': contract,
+        'shift_rate': '' if contract.gross is None else str(contract.gross),
+    })
 
 
 def document_response(filename, template, values):

@@ -4,7 +4,8 @@
     <header class="gpd-header"><h1>📄 {{ title }}</h1><a class="btn btn-outline-light btn-sm" href="{% if contract %}{% url 'gpd:detail' contract.pk %}{% else %}{% url 'gpd:index' %}{% endif %}">Назад</a></header>
     <div class="gpd-body">
         {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-        <form method="post">
+        {% if shift_rate %}<div class="gpd-calc-hint">🧮 <span>Акт заполнен по договору: период, работы, ставка за смену <strong>{{ shift_rate }} BYN</strong>, сумма прописью. Укажите количество смен — стоимость и сумма прописью пересчитаются.</span></div>{% endif %}
+        <form method="post" id="act-form" data-rate="{{ shift_rate }}">
             {% csrf_token %}
             <div class="gpd-form">
                 {% for field in form %}
@@ -20,4 +21,27 @@
         </form>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Стоимость = смены × ставка договора; сумма прописью пересчитается на сервере, если её не правили
+(function () {
+    const form = document.getElementById('act-form');
+    if (!form || !form.dataset.rate) return;
+    const rate = parseFloat(form.dataset.rate);
+    const quantity = form.elements.quantity;
+    const amount = form.elements.amount;
+    const words = form.elements.amount_words;
+    const autoWords = words.value;
+    const clearWords = () => { if (words.value === autoWords) words.value = ''; };
+    quantity.addEventListener('input', () => {
+        const shifts = parseFloat(String(quantity.value).replace(',', '.'));
+        if (isNaN(shifts) || shifts <= 0) return;
+        amount.value = (Math.round(shifts * rate * 100) / 100).toFixed(2);
+        clearWords();
+    });
+    amount.addEventListener('input', clearWords);
+})();
+</script>
 {% endblock %}

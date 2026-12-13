@@ -590,3 +590,32 @@ class GpdContractsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Employee.objects.get(pk=response.json()['id']).position, loader)
         self.assertEqual(response.json()['autofill']['requisites']['work_name'], 'погрузка')
+
+    def test_new_act_is_prefilled_from_contract(self):
+        from .rates import amount_in_words
+        Contract.objects.filter(pk=self.contract.pk).update(work_name='комплектация товаров')
+        self.contract.refresh_from_db()
+        self.client.force_login(self.alfa)
+        url = reverse('gpd:act_create', args=[self.contract.pk])
+        initial = self.client.get(url).context['form'].initial
+        self.assertEqual(initial['number'], '1')
+        self.assertEqual(initial['period_start'], self.contract.start_date)
+        self.assertEqual(initial['description'], 'комплектация товаров')
+        self.assertEqual(initial['amount'], self.contract.gross)
+        self.assertEqual(initial['amount_words'], amount_in_words(self.contract.gross))
+        self.assertTrue(initial['result'] and initial['remarks'])
+        # сохраняем как есть, но с другой суммой и без суммы прописью — прописью посчитается
+        data = {key: value for key, value in initial.items()}
+        data.update(amount='230.24', amount_words='', quantity='2 смены')
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        act = self.contract.acts.get()
+        self.assertEqual(act.amount_words, 'двести тридцать белорусских рублей 24 копейки')
+        # следующий акт — со следующим номером и с дня после предыдущего периода
+        initial = self.client.get(url).context['form'].initial
+        self.assertEqual(initial['number'], '2')
+        self.assertEqual(initial['period_start'], act.period_end + timedelta(days=1))
+
+    def test_date_inputs_use_iso_format(self):
+        self.client.force_login(self.alfa)
+        response = self.client.get(reverse('gpd:edit', args=[self.contract.pk]))
+        self.assertContains(response, f'value="{self.contract.start_date:%Y-%m-%d}"')

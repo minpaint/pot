@@ -22,6 +22,13 @@ def contractor_queryset(organizations):
     ).order_by('full_name_nominative')
 
 
+def contract_positions(organizations):
+    """Должности, по которым работают подрядчики: с заполненным видом работ по договору подряда."""
+    return Position.objects.filter(organization__in=organizations).exclude(contract_work_name='').order_by(
+        'position_name',
+    )
+
+
 def rates_for(organization):
     """(подоходный налог %, ФСЗН %) организации; без реквизитов — 13 и 1."""
     profile = CustomerProfile.objects.filter(organization=organization).first() if organization else None
@@ -46,10 +53,16 @@ class OrganizationChoiceMixin:
 
 
 class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
+    position = forms.ModelChoiceField(
+        label='Должность / вид работ', queryset=Position.objects.none(), required=False,
+        help_text='С этой должностью подрядчик попадёт в «Сотрудники»: от неё зависят медосмотр, СИЗ и инструктажи.',
+    )
+
     class Meta:
         model = Contract
         exclude = ['template']
         widgets = {
+            'work_name': forms.Textarea(attrs={'rows': 2}),
             'signed_date': DateInput(),
             'start_date': DateInput(),
             'end_date': DateInput(),
@@ -73,6 +86,11 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
         self.fields['employee'].widget.attrs['class'] = 'form-select'
         self.fields['employee'].queryset = contractor_queryset(self.organizations)
         self.fields['employee'].help_text = 'Выберите подрядчика из справочника или введите ФИО вручную.'
+        position_field = self.fields['position']
+        position_field.queryset = contract_positions(self.organizations)
+        position_field.widget.attrs['class'] = 'form-select'
+        if self.instance.employee_id and not self.is_bound:
+            self.initial.setdefault('position', self.instance.employee.position_id)
         for name in ('gross', 'tax', 'social', 'net', 'gross_wb', 'tax_wb', 'social_wb', 'net_wb'):
             self.fields[name].validators.append(MinValueValidator(0))
             self.fields[name].widget.attrs['min'] = 0
@@ -94,6 +112,13 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
             data['contractor_name'] = employee.full_name_nominative
         elif not data.get('contractor_name'):
             self.add_error('contractor_name', 'Укажите ФИО или выберите подрядчика.')
+        position = data.get('position')
+        if position and organization and position.organization_id != organization.pk:
+            self.add_error('position', 'Должность относится к другой организации.')
+        # Вид работ — из должности, если в договоре его не уточнили
+        source = employee.position if employee else position
+        if not data.get('work_name') and source and source.contract_work_name:
+            data['work_name'] = source.contract_work_name
         return data
 
     REQUISITES = ('personal_id', 'bank_account', 'phone')
@@ -113,6 +138,13 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
         for name in ('gross', 'tax', 'social'):
             if data.get(name) is None and 'net' not in self.errors:
                 self.add_error(name, 'Обязательное поле.')
+
+    def positions_data(self):
+        """Организация и вид работ каждой должности — для скрипта формы."""
+        return {
+            str(p.pk): {'organization': p.organization_id, 'work_name': p.contract_work_name}
+            for p in self.fields['position'].queryset
+        }
 
     def rates_data(self):
         """Проценты удержаний по организациям — для расчёта в браузере."""
@@ -138,8 +170,10 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
             # ФИО вписано вручную — заводим подрядчика в «Сотрудниках», чтобы договор был связан с ним
             contract.employee, _ = find_or_create_contractor(contract.organization, contract.contractor_name, {
                 name: getattr(contract, name) for name in ('address', *self.REQUISITES)
-            })
+            }, position=self.cleaned_data.get('position'), work_name=contract.work_name)
             contract.contractor_name = contract.employee.full_name_nominative
+            if not contract.work_name and contract.employee.position:
+                contract.work_name = contract.employee.position.contract_work_name
         if commit:
             contract.save()
             self.save_m2m()
@@ -170,7 +204,7 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
         Реквизиты берутся из карточки сотрудника, а если там пусто — из последнего
         договора с этим подрядчиком. Условия оплаты — всегда из последнего договора.
         """
-        employees = self.fields['employee'].queryset
+        employees = self.fields['employee'].queryset.select_related('position')
         latest = {}
         for contract in Contract.objects.filter(employee__in=employees).order_by('signed_date', 'id'):
             latest[contract.employee_id] = contract
@@ -184,6 +218,9 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
             }
             requisites['contractor_name'] = employee.full_name_nominative
             requisites['address'] = getattr(previous, 'address', '') or employee.place_of_residence
+            requisites['work_name'] = (
+                employee.position.contract_work_name if employee.position else ''
+            ) or getattr(previous, 'work_name', '')
             terms = {}
             if previous:
                 for name in ('contract_template', 'gross', 'tax', 'social', 'net',
@@ -192,6 +229,8 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
                     terms[name] = '' if value is None else str(value)
             data[str(employee.pk)] = {
                 'organization': employee.organization_id, 'requisites': requisites, 'terms': terms,
+                'position': employee.position_id,
+                'position_name': employee.position.position_name if employee.position else '',
             }
         return data
 
@@ -210,10 +249,20 @@ class ContractorForm(OrganizationChoiceMixin, forms.Form):
     personal_id = forms.CharField(max_length=80, required=False)
     bank_account = forms.CharField(max_length=80, required=False)
     phone = forms.CharField(max_length=50, required=False)
+    position = forms.ModelChoiceField(queryset=Position.objects.none(), required=False)
+    work_name = forms.CharField(required=False)
 
     def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
         self.setup_organization(user)
+        self.fields['position'].queryset = contract_positions(self.organizations)
+
+    def clean(self):
+        data = super().clean()
+        position, organization = data.get('position'), data.get('organization')
+        if position and organization and position.organization_id != organization.pk:
+            self.add_error('position', 'Должность относится к другой организации.')
+        return data
 
     def save(self):
         """Возвращает (сотрудник, создан ли). Повторное нажатие не плодит дубли."""
@@ -221,10 +270,29 @@ class ContractorForm(OrganizationChoiceMixin, forms.Form):
         return find_or_create_contractor(
             data['organization'], data['contractor_name'],
             {name: data[name] for name in ('address', *ContractForm.REQUISITES)},
+            position=data.get('position'), work_name=data.get('work_name'),
         )
 
 
-def find_or_create_contractor(organization, name, details):
+def pick_position(organization, position=None, work_name=''):
+    """Должность нового подрядчика: выбранная; иначе с тем же видом работ; иначе единственная
+    должность подрядчиков организации; если их нет — «Подрядчик» (вид работ потом задаётся в должности)."""
+    if position:
+        return position
+    positions = contract_positions([organization])
+    if work_name:
+        same = positions.filter(contract_work_name__iexact=work_name.strip()).first()
+        if same:
+            return same
+    if positions.count() == 1:
+        return positions.get()
+    return Position.objects.filter(
+        organization=organization, position_name=ContractorForm.POSITION_NAME,
+        subdivision=None, department=None,
+    ).first() or Position.objects.create(organization=organization, position_name=ContractorForm.POSITION_NAME)
+
+
+def find_or_create_contractor(organization, name, details, position=None, work_name=''):
     """Подрядчик в справочнике сотрудников: находит по ФИО или заводит нового.
 
     details — address, personal_id, bank_account, phone; пустые значения карточку не меняют.
@@ -242,10 +310,7 @@ def find_or_create_contractor(organization, name, details):
             Employee.objects.filter(pk=employee.pk).update(**values)
         return employee, False
 
-    position = Position.objects.filter(
-        organization=organization, position_name=ContractorForm.POSITION_NAME,
-        subdivision=None, department=None,
-    ).first() or Position.objects.create(organization=organization, position_name=ContractorForm.POSITION_NAME)
+    position = pick_position(organization, position, work_name)
     employee = Employee.objects.create(
         organization=organization, position=position, contract_type='contractor',
         full_name_nominative=name.strip(), **values,

@@ -18,6 +18,8 @@
                         {% endif %}
                         {% include 'alfa_contracts/_field.html' with field=form.employee %}
                         {% include 'alfa_contracts/_field.html' with field=form.contractor_name %}
+                        <div id="position-field">{% include 'alfa_contracts/_field.html' with field=form.position %}</div>
+                        <div id="position-info" class="gpd-position-info" hidden>👷 Должность в «Сотрудниках»: <strong id="position-info-name"></strong></div>
                         {% include 'alfa_contracts/_field.html' with field=form.address %}
                         {% include 'alfa_contracts/_field.html' with field=form.personal_id %}
                         {% include 'alfa_contracts/_field.html' with field=form.bank_account %}
@@ -38,7 +40,9 @@
                         {% include 'alfa_contracts/_field.html' with field=form.number %}
                         {% include 'alfa_contracts/_field.html' with field=form.signed_date %}
                         {% include 'alfa_contracts/_field.html' with field=form.status %}
+                        <div class="gpd-span-all">{% include 'alfa_contracts/_field.html' with field=form.work_name %}</div>
                     </div>
+                    {% if not positions_data %}<div class="gpd-warning mt-2">⚠️ Ни у одной должности не заполнено «Наименование работы по договору подряда». Заполните его в нужной должности (например, «Комплектовщик товаров») — вид работ будет подставляться в договоры и документы по охране труда.</div>{% endif %}
                 </div>
             </div>
 
@@ -83,6 +87,7 @@
 {{ autofill|json_script:"contractor-autofill" }}
 {{ templates_data|json_script:"contract-templates" }}
 {{ rates_data|json_script:"contract-rates" }}
+{{ positions_data|json_script:"contract-positions" }}
 {% endblock %}
 
 {% block extra_js %}
@@ -102,6 +107,25 @@
         document.getElementById('wb-rate-label').textContent = label;
     };
 
+    // Вид работ — из должности подрядчика; уточнённый вручную не затирается
+    const positions = JSON.parse(document.getElementById('contract-positions').textContent);
+    const setWorkName = value => {
+        const input = field('work_name');
+        if (!value || (input.value && !input.dataset.autofilled)) return;
+        input.value = value;
+        input.dataset.autofilled = '1';
+    };
+    const showPosition = item => {
+        document.getElementById('position-field').hidden = !!item;
+        document.getElementById('position-info').hidden = !item;
+        document.getElementById('position-info-name').textContent = item ? (item.position_name || '—') : '';
+        if (item && item.position) field('position').value = String(item.position);
+    };
+    field('position').addEventListener('change', () => {
+        const position = positions[field('position').value];
+        if (position) setWorkName(position.work_name);
+    });
+
     // Условия оплаты подставляются в пустые поля или поверх ранее подставленных;
     // введённое вручную не затирается
     form.addEventListener('input', event => { delete event.target.dataset.autofilled; });
@@ -112,6 +136,8 @@
         ['contractor_name', 'address', 'personal_id', 'bank_account', 'phone'].forEach(name => {
             field(name).value = requisites[name] || '';
         });
+        setWorkName(requisites.work_name);
+        showPosition(item);
         const terms = item ? item.terms : {};
         ['contract_template', 'gross', 'tax', 'social', 'net', 'gross_wb', 'tax_wb', 'social_wb', 'net_wb'].forEach(name => {
             const input = field(name);
@@ -136,7 +162,7 @@
 
     saveButton.addEventListener('click', async () => {
         const body = new FormData();
-        ['csrfmiddlewaretoken', 'organization', 'contractor_name', 'address', 'personal_id', 'bank_account', 'phone'].forEach(name => {
+        ['csrfmiddlewaretoken', 'organization', 'contractor_name', 'address', 'personal_id', 'bank_account', 'phone', 'position', 'work_name'].forEach(name => {
             body.append(name, field(name).value);
         });
         saveButton.disabled = true;
@@ -153,7 +179,10 @@
             }
             select.value = String(result.id);
             data[result.id] = result.autofill;
-            Object.entries(result.autofill.requisites).forEach(([name, value]) => { field(name).value = value || ''; });
+            Object.entries(result.autofill.requisites).forEach(([name, value]) => {
+                if (name === 'work_name') setWorkName(value); else field(name).value = value || '';
+            });
+            showPosition(result.autofill);
             toggleSave();
             showStatus(result.created ? 'Подрядчик сохранён в справочник.' : 'Такой подрядчик уже есть в справочнике — он выбран.');
         } catch (error) {
@@ -176,6 +205,12 @@
             templateSelect.value = '';
             toggleWb();
         }
+        Array.from(field('position').options).forEach(option => {
+            const item = positions[option.value];
+            option.hidden = !!(item && org && String(item.organization) !== org);
+        });
+        const currentPosition = positions[field('position').value];
+        if (currentPosition && org && String(currentPosition.organization) !== org) field('position').value = '';
         const select = field('employee');
         Array.from(select.options).forEach(option => {
             const item = data[option.value];
@@ -242,6 +277,13 @@
     field('contract_template').addEventListener('change', toggleWb);
     toggleWb();
     toggleSave();
+    showPosition(data[field('employee').value]);
+    // одна должность подрядчиков — выбрана сразу
+    const visiblePositions = Array.from(field('position').options).filter(option => option.value && !option.hidden);
+    if (!field('position').value && visiblePositions.length === 1) {
+        field('position').value = visiblePositions[0].value;
+        field('position').dispatchEvent(new Event('change'));
+    }
 })();
 </script>
 {% endblock %}

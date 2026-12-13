@@ -18,6 +18,15 @@
                     <option value="none" {% if f.contract == 'none' %}selected{% endif %}>Без действующего договора</option>
                 </select>
             </div>
+            {% if positions|length > 1 %}
+            <div class="gpd-filter">
+                <label for="c-position">👷 Должность</label>
+                <select class="form-select form-select-sm" id="c-position" name="position">
+                    <option value="">Все</option>
+                    {% for position in positions %}<option value="{{ position.pk }}" {% if f.position == position.pk|stringformat:'s' %}selected{% endif %}>{{ position.position_name }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
             <div class="gpd-filter">
                 <label for="c-medical">🏥 Медосмотр</label>
                 <select class="form-select form-select-sm" id="c-medical" name="medical">
@@ -35,7 +44,7 @@
 
         <div class="gpd-found">Подрядчиков: <strong>{{ page.paginator.count }}</strong> · это сотрудники из раздела «Сотрудники» с видом договора «Договор подряда»</div>
         <table class="gpd-table">
-            <thead><tr><th>Подрядчик</th><th>Текущий договор</th><th>Договоров</th><th>Медосмотр</th><th></th></tr></thead>
+            <thead><tr><th>Подрядчик</th><th>Должность / вид работ</th><th>Текущий договор</th><th>Договоров</th><th>Медосмотр</th><th></th></tr></thead>
             <tbody>
             {% for row in rows %}{% with p=row.person c=row.contract %}
             <tr>
@@ -50,6 +59,12 @@
                         {% endif %}
                         {% if show_organization %}· {{ p.organization.short_name_ru }}{% endif %}
                     </div>
+                </td>
+                <td data-label="Должность">
+                    {% if p.position %}<div class="gpd-position-name">{{ p.position.position_name }}</div>
+                    {% if p.position.contract_work_name %}<div class="gpd-sub gpd-work-name" title="{{ p.position.contract_work_name }}">🔨 {{ p.position.contract_work_name|truncatechars:60 }}</div>
+                    {% else %}<a class="gpd-badge gpd-badge-upcoming" href="{% url 'directory:positions:position_update' p.position.pk %}" title="Заполните «Наименование работы по договору подряда» в должности">⚠️ нет вида работ</a>{% endif %}
+                    {% else %}—{% endif %}
                 </td>
                 <td data-label="Текущий договор">
                     {% if c %}
@@ -81,7 +96,7 @@
                 </div></td>
             </tr>
             {% endwith %}{% empty %}
-            <tr><td colspan="5" class="text-muted">Подрядчиков не найдено. Их можно добавить кнопкой «💾 Сохранить подрядчика в справочник» в форме договора.</td></tr>
+            <tr><td colspan="6" class="text-muted">Подрядчиков не найдено. Их можно добавить кнопкой «💾 Сохранить подрядчика в справочник» в форме договора.</td></tr>
             {% endfor %}
             </tbody>
         </table>

@@ -21,6 +21,7 @@ from .forms import (
     ActForm, ContractForm, ContractorForm, ContractTemplateForm, CustomerProfileForm,
     contractor_queryset, user_organizations,
 )
+from directory.models import Position
 from .models import Act, Contract, ContractorMedical, ContractTemplate, CustomerProfile
 
 UPCOMING_DAYS = 14
@@ -148,6 +149,7 @@ def contract_edit(request, pk=None):
     return render(request, 'alfa_contracts/contract_form.html', {
         'form': form, 'title': 'Договор подряда', 'contract': contract,
         'autofill': form.autofill_data(), 'templates_data': form.templates_data(),
+        'positions_data': form.positions_data(),
         'rates_data': form.rates_data(),
         'show_organization': len(form.organizations) > 1,
     })
@@ -200,7 +202,8 @@ def act_create(request, pk, act_pk=None):
     act = get_object_or_404(Act, pk=act_pk, contract=contract) if act_pk else None
     form = ActForm(
         request.POST or None, instance=act,
-        initial={'period_start': contract.start_date, 'period_end': contract.end_date, 'date': timezone.localdate()},
+        initial={'period_start': contract.start_date, 'period_end': contract.end_date, 'date': timezone.localdate(),
+                 'description': contract.work_name},
     )
     if request.method == 'POST' and form.is_valid():
         act = form.save(commit=False)
@@ -391,12 +394,15 @@ def contractors(request):
         'q': request.GET.get('q', '').strip(),
         'contract': request.GET.get('contract', ''),
         'medical': request.GET.get('medical', ''),
+        'position': request.GET.get('position', ''),
     }
     if f['q']:
         people = people.filter(
             Q(full_name_nominative__icontains=f['q']) | Q(phone__icontains=f['q'])
             | Q(personal_id__icontains=f['q'])
         )
+    if f['position'].isdigit():
+        people = people.filter(position_id=f['position'])
     people = {
         'active': lambda: people.filter(has_active=True),
         'ending': lambda: people.filter(is_ending=True),
@@ -425,6 +431,9 @@ def contractors(request):
     return render(request, 'alfa_contracts/contractors.html', {
         'rows': rows, 'page': page, 'f': f, 'querystring': params.urlencode(),
         'has_filters': any(f.values()), 'today': today,
+        'positions': Position.objects.filter(
+            pk__in=contractor_queryset(organizations).values('position'),
+        ).order_by('position_name'),
         'show_organization': len(organizations) > 1, 'active_tab': 'contractors',
     })
 

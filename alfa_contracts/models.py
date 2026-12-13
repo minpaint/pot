@@ -152,6 +152,11 @@ class Contract(models.Model):
         blank=True, on_delete=models.SET_NULL, related_name='alfa_contracts',
     )
     contractor_name = models.CharField('ФИО подрядчика', max_length=255)
+    work_name = models.TextField(
+        'Вид работ', blank=True,
+        help_text='Подставляется из должности подрядчика («Наименование работы по договору подряда»); '
+                  'в договоре его можно уточнить.',
+    )
     address = models.CharField('Адрес регистрации', max_length=400, blank=True)
     personal_id = models.CharField('Идентификационный номер', max_length=80, blank=True)
     bank_account = models.CharField('Расчётный счёт', max_length=80, blank=True)

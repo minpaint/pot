@@ -10,6 +10,8 @@ from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
+
+from . import documents
 from django.utils import timezone
 from docx import Document
 from directory.models import Employee, Organization, Position
@@ -539,3 +541,52 @@ class GpdContractsTests(TestCase):
         self.assertContains(index, reverse('gpd:act_create', args=[self.contract.pk]))
         self.assertContains(index, reverse('gpd:document', args=[self.contract.pk]))
         self.assertContains(index, '🦺 Документы ОТ')
+
+    def test_work_name_flows_from_position_to_contract_and_word(self):
+        position = Position.objects.create(
+            organization=self.org, position_name='Комплектовщик товаров',
+            contract_work_name='комплектация, сортировка товаров',
+        )
+        person = Employee.objects.create(
+            organization=self.org, position=position, full_name_nominative='Комплектовщик Иван',
+            contract_type='contractor',
+        )
+        self.client.force_login(self.alfa)
+        page = self.client.get(reverse('gpd:create'))
+        form = page.context['form']
+        self.assertEqual(form.autofill_data()[str(person.pk)]['requisites']['work_name'], 'комплектация, сортировка товаров')
+        self.assertEqual(form.positions_data()[str(position.pk)]['work_name'], 'комплектация, сортировка товаров')
+        base = {
+            'organization': self.org.pk, 'contract_template': self.ozon.pk, 'signed_date': '2026-01-01',
+            'start_date': '2026-01-02', 'end_date': '2026-01-31', 'status': 'draft', 'net': '10',
+        }
+        # подрядчик из справочника — вид работ из его должности
+        self.client.post(reverse('gpd:create'), {**base, 'number': 'В-1', 'employee': person.pk})
+        self.assertEqual(Contract.objects.get(number='В-1').work_name, 'комплектация, сортировка товаров')
+        # уточнённый вручную вид работ не затирается
+        self.client.post(reverse('gpd:create'), {**base, 'number': 'В-2', 'employee': person.pk, 'work_name': 'упаковка'})
+        self.assertEqual(Contract.objects.get(number='В-2').work_name, 'упаковка')
+        # новый подрядчик вручную — заводится с должностью подрядчиков организации, а не «Подрядчик»
+        self.client.post(reverse('gpd:create'), {**base, 'number': 'В-3', 'contractor_name': 'Новый Комплектовщик'})
+        contract = Contract.objects.get(number='В-3')
+        self.assertEqual(contract.employee.position, position)
+        self.assertEqual(contract.work_name, 'комплектация, сортировка товаров')
+        # поле в Word и вид работ по умолчанию в акте
+        self.assertIn('work_name', {name for name, _ in documents.CONTRACT_VARIABLES})
+        values = documents.contract_values(contract, self.org.gpd_customer)
+        self.assertEqual(values['work_name'], 'комплектация, сортировка товаров')
+        act_form = self.client.get(reverse('gpd:act_create', args=[contract.pk])).context['form']
+        self.assertEqual(act_form.initial['description'], 'комплектация, сортировка товаров')
+        # вкладка «Подрядчики» показывает должность и вид работ
+        self.assertContains(self.client.get(reverse('gpd:contractors')), '🔨 комплектация, сортировка товаров')
+
+    def test_save_contractor_with_chosen_position(self):
+        loader = Position.objects.create(organization=self.org, position_name='Грузчик', contract_work_name='погрузка')
+        Position.objects.create(organization=self.org, position_name='Комплектовщик', contract_work_name='комплектация')
+        self.client.force_login(self.alfa)
+        response = self.client.post(reverse('gpd:contractor_save'), {
+            'organization': self.org.pk, 'contractor_name': 'Петров Грузчик', 'position': loader.pk,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Employee.objects.get(pk=response.json()['id']).position, loader)
+        self.assertEqual(response.json()['autofill']['requisites']['work_name'], 'погрузка')

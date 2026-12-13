@@ -55,6 +55,7 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
             ),
             'responsibility_types': forms.CheckboxSelectMultiple,
             'contract_work_name': forms.Textarea(attrs={'rows': 2}),
+            'contract_safety_instructions': forms.Textarea(attrs={'rows': 2}),
             'safety_instructions_numbers': forms.TextInput(),
             'company_vehicle_instructions': forms.TextInput(),
         }

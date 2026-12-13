@@ -272,6 +272,9 @@
 .pf-factor:hover { background: #f0f7ff; }
 .pf-factor input { width: 16px; height: 16px; flex-shrink: 0; margin: 0; }
 .pf-height { padding: 6px 0 0; }
+/* Две многострочные области рядом — по верхнему краю и одной высоты */
+.pf-grid-4.pf-align-start { align-items: start; }
+.pf-align-start textarea { height: 60px; min-height: 60px; resize: vertical; }
 .pf-resp { align-items: flex-start; line-height: 1.35; padding: 5px 6px; }
 .pf-resp input { margin-top: 2px; }
 /* ── Окно норм СИЗ ── */
@@ -395,7 +398,7 @@
 
                 <div class="pf-card">
                     <div class="pf-card-header">🔨 Договор подряда <span class="pf-card-hint">для подрядчиков с этой должностью</span></div>
-                    <div class="pf-card-body pf-grid-4">
+                    <div class="pf-card-body pf-grid-4 pf-align-start">
                         {% include 'directory/positions/_pf_field.html' with field=form.contract_work_name span=2 label="🔨 Вид работ (наименование работы)" %}
                         {% include 'directory/positions/_pf_field.html' with field=form.contract_safety_instructions span=2 label="⚠️ Инструкции по ОТ для подрядчика" %}
                     </div>

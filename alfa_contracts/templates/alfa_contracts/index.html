@@ -54,12 +54,11 @@
 
         <div class="gpd-found">Найдено договоров: <strong>{{ page.paginator.count }}</strong></div>
         <table class="gpd-table">
-            <thead><tr><th>Подрядчик</th>{% if show_organization %}<th>Организация</th>{% endif %}<th>Контрагент</th><th>Договор</th><th>Период работ</th><th>Акты</th><th>Состояние</th><th></th></tr></thead>
+            <thead><tr><th>Подрядчик</th><th>Контрагент</th><th>Договор</th><th>Период работ</th><th>Акты</th><th>Состояние</th><th></th></tr></thead>
             <tbody>
             {% for contract in contracts %}
             <tr>
                 <td data-label="Подрядчик"><a href="{% url 'gpd:detail' contract.pk %}">{{ contract.contractor_name }}</a></td>
-                {% if show_organization %}<td data-label="Организация">{{ contract.organization.short_name_ru|default:contract.organization.full_name_ru }}</td>{% endif %}
                 <td data-label="Контрагент">{{ contract.contract_template.counterparty|default:'—' }}</td>
                 <td data-label="Договор">{{ contract.number|default:'б/н' }} от {{ contract.signed_date|date:'d.m.Y' }}</td>
                 <td data-label="Период работ">{{ contract.start_date|date:'d.m.Y' }} — {{ contract.end_date|date:'d.m.Y' }}</td>
@@ -67,7 +66,7 @@
                 <td data-label="Состояние"><span class="gpd-badge gpd-badge-{{ contract.deadline_code }}">{{ contract.deadline_state }}</span></td>
                 <td class="td-acts"><div class="gpd-actions justify-content-end"><a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:document' contract.pk %}" title="Скачать договор Word">⬇ Договор</a>{% if contract.employee_id %}<a class="btn btn-outline-success btn-sm" href="{% url 'gpd:documents' contract.pk %}" title="Документы по охране труда для подрядчика">🦺 Документы ОТ</a>{% endif %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'gpd:detail' contract.pk %}">Открыть</a></div></td>
             </tr>
-            {% empty %}<tr><td colspan="8" class="text-muted">Договоров не найдено.</td></tr>{% endfor %}
+            {% empty %}<tr><td colspan="7" class="text-muted">Договоров не найдено.</td></tr>{% endfor %}
             </tbody>
         </table>
 

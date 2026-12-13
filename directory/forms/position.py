@@ -17,7 +17,9 @@ from .mixins import OrganizationRestrictionFormMixin
 class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
     class Meta:
         model = Position
-        fields = '__all__'
+        # Вредные факторы редактируются отдельно (своя периодичность и отключение по фактору):
+        # в форме их нет на странице, и сохранение стирало бы их у должности
+        exclude = ['medical_harmful_factors']
         widgets = {
             'organization': autocomplete.ModelSelect2(
                 url='directory:organization-autocomplete',
@@ -46,9 +48,9 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
                 forward=['organization', 'subdivision', 'department'],
                 attrs={'data-placeholder': '⚙️ Выберите оборудование...'}
             ),
-            'contract_work_name': forms.Textarea(attrs={'rows': 3}),
-            'safety_instructions_numbers': forms.Textarea(attrs={'rows': 2}),
-            'company_vehicle_instructions': forms.Textarea(attrs={'rows': 2}),
+            'contract_work_name': forms.Textarea(attrs={'rows': 2}),
+            'safety_instructions_numbers': forms.Textarea(attrs={'rows': 1}),
+            'company_vehicle_instructions': forms.Textarea(attrs={'rows': 1}),
         }
 
     def __init__(self, *args, **kwargs):

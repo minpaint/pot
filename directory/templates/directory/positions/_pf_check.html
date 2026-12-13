@@ -1,0 +1,4 @@
+<div class="pf-check"{% if field.help_text %} title="{{ field.help_text }}"{% endif %}>
+    {{ field }}
+    <label for="{{ field.id_for_label }}">{{ label|default:field.label }}</label>
+</div>

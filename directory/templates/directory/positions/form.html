@@ -198,12 +198,50 @@
     margin-right: 4px;
 }
 
+/* ── Компактная раскладка ── */
+.pf-wrap { max-width: 1320px; }
+.pf-card-header { padding: 8px 16px; }
+.pf-card-body { padding: 14px 16px 4px; }
+.pf-field { margin-bottom: 12px; min-width: 0; }
+.pf-field label { font-size: 0.72rem; margin-bottom: 3px; }
+.pf-field label[title] { cursor: help; }
+.pf-field input[type="text"], .pf-field input[type="number"], .pf-field select, .pf-field textarea { padding: 5px 9px; }
+.pf-field textarea { min-height: 34px; }
+.pf-field.has-error input, .pf-field.has-error select, .pf-field.has-error textarea { border-color: #e74c3c; }
+.pf-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; }
+.pf-grid-2, .pf-grid-3 { gap: 0 14px; }
+.pf-span-2 { grid-column: span 2; }
+.pf-span-4 { grid-column: 1 / -1; }
+.pf-checks { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; }
+.pf-checks-inline { display: flex; flex-wrap: wrap; gap: 4px 18px; padding-bottom: 10px; }
+.pf-check { padding: 3px 0; }
+.pf-check[title] label { cursor: help; }
+.pf-check label { font-size: 0.86rem; font-weight: 500; }
+.pf-subtitle { font-size: 0.72rem; font-weight: 600; color: #6c757d; text-transform: uppercase; letter-spacing: 0.3px; margin: 2px 0 4px; }
+.pf-card-hint { margin-left: auto; font-weight: 400; font-size: 0.75rem; color: #9aa0ac; }
+.pf-page-header .pf-name { font-size: 0.85rem; opacity: 0.85; }
+.pf-page-header .btn-light { font-weight: 600; }
+.pf-actions {
+    position: sticky; bottom: 0; z-index: 5;
+    background: #fff; border-radius: 10px; padding: 10px 16px;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08); margin-bottom: 18px;
+}
+@media (max-width: 1199px) {
+    .pf-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 767px) {
     .pf-grid-2,
     .pf-grid-3,
+    .pf-grid-4,
     .pf-check-grid {
         grid-template-columns: 1fr;
     }
+    .pf-span-2, .pf-span-4 { grid-column: auto; }
+    .pf-page-header { flex-direction: column; align-items: stretch; }
+    .pf-page-header .btn { width: 100%; }
+    .pf-actions .btn { margin-left: 0 !important; }
+    .pf-card-hint { display: none; }
     .pf-actions {
         flex-direction: column;
     }
@@ -216,211 +254,102 @@
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid mt-3">
-
-    <div class="pf-page-header">
-        <span>{% if object %}✏️{% else %}➕{% endif %}</span>
-        <span class="pf-title">{{ title }}</span>
-        {% if object %}
-        <span style="font-size:0.82rem;opacity:0.82;">{{ object.position_name }}</span>
-        {% endif %}
-    </div>
-
+<div class="container-fluid mt-3 pf-wrap">
     <form method="post" novalidate>
         {% csrf_token %}
 
-        <div class="pf-card" style="margin-bottom:14px;">
-            <div class="pf-card-body" style="padding:10px 18px;">
-                <div class="pf-actions">
-                    <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
-                    <a href="{% url 'directory:positions:position_list' %}" class="btn btn-sm btn-secondary">← Назад</a>
-                    {% if object and can_delete_position %}
-                    <a href="{% url 'directory:positions:position_delete' object.pk %}" class="btn btn-sm btn-outline-danger ms-auto">🗑️ Удалить</a>
-                    {% endif %}
-                </div>
-            </div>
+        <div class="pf-page-header">
+            <span>{% if object %}✏️{% else %}➕{% endif %}</span>
+            <span class="pf-title">{{ title }}{% if object %} <span class="pf-name">· {{ object.position_name }}</span>{% endif %}</span>
+            <button type="submit" class="btn btn-sm btn-light">💾 Сохранить</button>
+            <a href="{% url 'directory:positions:position_list' %}" class="btn btn-sm btn-outline-light">← Назад</a>
         </div>
 
         {% if form.non_field_errors %}
-        <div class="alert alert-danger" style="border-radius:10px;font-size:0.88rem;">
-            {{ form.non_field_errors }}
-        </div>
+        <div class="alert alert-danger" style="border-radius:10px;font-size:0.88rem;">{{ form.non_field_errors }}</div>
         {% endif %}
 
-        <div class="pf-card">
-            <div class="pf-card-header">👔 Основная информация</div>
-            <div class="pf-card-body">
-                <div class="pf-field">
-                    <label for="{{ form.position_name.id_for_label }}">Название должности</label>
-                    {{ form.position_name }}
-                    {% if form.position_name.help_text %}<div class="pf-hint">{{ form.position_name.help_text }}</div>{% endif %}
-                    {% if form.position_name.errors %}<ul class="errorlist">{% for e in form.position_name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                </div>
-
-                <div class="pf-grid-3">
-                    <div class="pf-field">
-                        <label for="{{ form.organization.id_for_label }}">Организация</label>
-                        {{ form.organization }}
-                        {% if form.organization.help_text %}<div class="pf-hint">{{ form.organization.help_text }}</div>{% endif %}
-                        {% if form.organization.errors %}<ul class="errorlist">{% for e in form.organization.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="pf-field">
-                        <label for="{{ form.subdivision.id_for_label }}">Подразделение</label>
-                        {{ form.subdivision }}
-                        {% if form.subdivision.help_text %}<div class="pf-hint">{{ form.subdivision.help_text }}</div>{% endif %}
-                        {% if form.subdivision.errors %}<ul class="errorlist">{% for e in form.subdivision.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="pf-field">
-                        <label for="{{ form.department.id_for_label }}">Отдел</label>
-                        {{ form.department }}
-                        {% if form.department.help_text %}<div class="pf-hint">{{ form.department.help_text }}</div>{% endif %}
-                        {% if form.department.errors %}<ul class="errorlist">{% for e in form.department.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="row g-3">
+            <!-- Левая колонка: что за должность и какие документы -->
+            <div class="col-xl-8">
+                <div class="pf-card">
+                    <div class="pf-card-header">👔 Основная информация</div>
+                    <div class="pf-card-body pf-grid-4">
+                        {% include 'directory/positions/_pf_field.html' with field=form.position_name span=2 label="Название должности" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.organization span=2 label="🏢 Организация" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.subdivision span=2 label="🏭 Подразделение" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.department span=2 label="📂 Отдел" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.responsibility_types span=4 label="📋 Виды ответственности" %}
                     </div>
                 </div>
 
-                <div class="pf-field">
-                    <label for="{{ form.responsibility_types.id_for_label }}">Виды ответственности</label>
-                    {{ form.responsibility_types }}
-                    {% if form.responsibility_types.help_text %}<div class="pf-hint">{{ form.responsibility_types.help_text }}</div>{% endif %}
-                    {% if form.responsibility_types.errors %}<ul class="errorlist">{% for e in form.responsibility_types.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                <div class="pf-card">
+                    <div class="pf-card-header">📄 Инструкции, документы, оборудование</div>
+                    <div class="pf-card-body pf-grid-2">
+                        {% include 'directory/positions/_pf_field.html' with field=form.safety_instructions_numbers label="Номера инструкций по ОТ" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.company_vehicle_instructions label="🚗 Инструкции для служебного авто" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.documents label="📎 Документы" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.equipment label="⚙️ Оборудование" %}
+                    </div>
                 </div>
 
-                <div class="pf-check-grid">
-                    <div class="pf-check">
-                        {{ form.is_responsible_for_safety }}
-                        <label for="{{ form.is_responsible_for_safety.id_for_label }}">Ответственный за ОТ</label>
+                <div class="pf-card">
+                    <div class="pf-card-header">🔨 Договор подряда <span class="pf-card-hint">для подрядчиков с этой должностью</span></div>
+                    <div class="pf-card-body pf-grid-4">
+                        {% include 'directory/positions/_pf_field.html' with field=form.contract_work_name span=2 label="Вид работ (наименование работы)" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.contract_safety_instructions span=2 label="Инструкции по ОТ для подрядчика" %}
                     </div>
-                    <div class="pf-check">
-                        {{ form.conducts_introductory_briefing }}
-                        <label for="{{ form.conducts_introductory_briefing.id_for_label }}">Проводит вводный инструктаж</label>
+                </div>
+            </div>
+
+            <!-- Правая колонка: роли, допуски, нормы -->
+            <div class="col-xl-4">
+                <div class="pf-card">
+                    <div class="pf-card-header">✅ Роли в охране труда</div>
+                    <div class="pf-card-body pf-checks">
+                        {% include 'directory/positions/_pf_check.html' with field=form.is_responsible_for_safety label="Ответственный за ОТ" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.conducts_introductory_briefing label="Проводит вводный инструктаж" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.can_be_internship_leader label="Руководитель стажировки" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.can_sign_orders label="Подписывает распоряжения" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.is_electrical_personnel label="Электротехнический персонал" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.drives_company_vehicle label="🚗 Управляет служебным автомобилем" %}
                     </div>
-                    <div class="pf-check">
-                        {{ form.can_be_internship_leader }}
-                        <label for="{{ form.can_be_internship_leader.id_for_label }}">Может быть руководителем стажировки</label>
+                </div>
+
+                <div class="pf-card">
+                    <div class="pf-card-header">⚡ Допуски и стажировка</div>
+                    <div class="pf-card-body">
+                        <div class="pf-grid-2">
+                            {% include 'directory/positions/_pf_field.html' with field=form.electrical_safety_group label="Группа по электробезопасности" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.internship_period_days label="Стажировка, дней" %}
+                        </div>
+                        <div class="pf-subtitle">🪜 Работа на высоте, группа</div>
+                        <div class="pf-checks-inline">
+                            {% include 'directory/positions/_pf_check.html' with field=form.height_group_1 label="1" %}
+                            {% include 'directory/positions/_pf_check.html' with field=form.height_group_2 label="2" %}
+                            {% include 'directory/positions/_pf_check.html' with field=form.height_group_3 label="3" %}
+                        </div>
                     </div>
-                    <div class="pf-check">
-                        {{ form.can_sign_orders }}
-                        <label for="{{ form.can_sign_orders.id_for_label }}">Может подписывать распоряжения</label>
-                    </div>
-                    <div class="pf-check">
-                        {{ form.is_electrical_personnel }}
-                        <label for="{{ form.is_electrical_personnel.id_for_label }}">Электротехнический персонал</label>
-                    </div>
-                    <div class="pf-check">
-                        {{ form.drives_company_vehicle }}
-                        <label for="{{ form.drives_company_vehicle.id_for_label }}">Управляет служебным автомобилем</label>
+                </div>
+
+                <div class="pf-card">
+                    <div class="pf-card-header">🛡️ Нормы СИЗ и 🏥 медосмотров</div>
+                    <div class="pf-card-body pf-checks">
+                        {% include 'directory/positions/_pf_check.html' with field=form.requires_siz label="🛡️ Требуются СИЗ" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.siz_norms_overridden label="🛡️ Свои нормы СИЗ" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.medical_norms_overridden label="🏥 Свои нормы медосмотров" %}
+                        <div class="pf-hint">«Свои нормы» — для должности используются только нормы, заданные для неё; если их нет — СИЗ или медосмотры не положены. Подсказки — при наведении.</div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="pf-card">
-            <div class="pf-card-header">📄 Документация</div>
-            <div class="pf-card-body">
-                <div class="pf-field">
-                    <label for="{{ form.contract_work_name.id_for_label }}">Наименование работы по договору подряда</label>
-                    {{ form.contract_work_name }}
-                    {% if form.contract_work_name.help_text %}<div class="pf-hint">{{ form.contract_work_name.help_text }}</div>{% endif %}
-                    {% if form.contract_work_name.errors %}<ul class="errorlist">{% for e in form.contract_work_name.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                </div>
-
-                <div class="pf-grid-2">
-                    <div class="pf-field">
-                        <label for="{{ form.safety_instructions_numbers.id_for_label }}">Номера инструкций по ОТ</label>
-                        {{ form.safety_instructions_numbers }}
-                        {% if form.safety_instructions_numbers.help_text %}<div class="pf-hint">{{ form.safety_instructions_numbers.help_text }}</div>{% endif %}
-                        {% if form.safety_instructions_numbers.errors %}<ul class="errorlist">{% for e in form.safety_instructions_numbers.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="pf-field">
-                        <label for="{{ form.contract_safety_instructions.id_for_label }}">Инструкции по договору подряда</label>
-                        {{ form.contract_safety_instructions }}
-                        {% if form.contract_safety_instructions.help_text %}<div class="pf-hint">{{ form.contract_safety_instructions.help_text }}</div>{% endif %}
-                        {% if form.contract_safety_instructions.errors %}<ul class="errorlist">{% for e in form.contract_safety_instructions.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                </div>
-
-                <div class="pf-grid-3">
-                    <div class="pf-field">
-                        <label for="{{ form.company_vehicle_instructions.id_for_label }}">Инструкции при управлении служебным авто</label>
-                        {{ form.company_vehicle_instructions }}
-                        {% if form.company_vehicle_instructions.help_text %}<div class="pf-hint">{{ form.company_vehicle_instructions.help_text }}</div>{% endif %}
-                        {% if form.company_vehicle_instructions.errors %}<ul class="errorlist">{% for e in form.company_vehicle_instructions.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="pf-field">
-                        <label for="{{ form.electrical_safety_group.id_for_label }}">Группа по электробезопасности</label>
-                        {{ form.electrical_safety_group }}
-                        {% if form.electrical_safety_group.help_text %}<div class="pf-hint">{{ form.electrical_safety_group.help_text }}</div>{% endif %}
-                        {% if form.electrical_safety_group.errors %}<ul class="errorlist">{% for e in form.electrical_safety_group.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="pf-field">
-                        <label for="{{ form.internship_period_days.id_for_label }}">Срок стажировки, дни</label>
-                        {{ form.internship_period_days }}
-                        {% if form.internship_period_days.help_text %}<div class="pf-hint">{{ form.internship_period_days.help_text }}</div>{% endif %}
-                        {% if form.internship_period_days.errors %}<ul class="errorlist">{% for e in form.internship_period_days.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="pf-card">
-            <div class="pf-card-header">🛡️ Переопределение норм СИЗ</div>
-            <div class="pf-card-body">
-                <div class="pf-check-grid">
-                    <div class="pf-check">
-                        {{ form.requires_siz }}
-                        <label for="{{ form.requires_siz.id_for_label }}">Требуются СИЗ</label>
-                    </div>
-                    <div class="pf-check">
-                        {{ form.siz_norms_overridden }}
-                        <label for="{{ form.siz_norms_overridden.id_for_label }}">Нормы СИЗ переопределены</label>
-                    </div>
-                </div>
-                <div class="pf-hint">
-                    Включайте переопределение, если для должности используются свои нормы СИЗ или СИЗ вообще не положены.
-                </div>
-            </div>
-        </div>
-
-        <div class="pf-card">
-            <div class="pf-card-header">🏥 Переопределение норм медосмотров</div>
-            <div class="pf-card-body">
-                <div class="pf-check">
-                    {{ form.medical_norms_overridden }}
-                    <label for="{{ form.medical_norms_overridden.id_for_label }}">Нормы медосмотров переопределены</label>
-                </div>
-                <div class="pf-hint">
-                    Используйте этот флаг, если для должности нужен отдельный набор вредных факторов или медосмотры не требуются.
-                </div>
-            </div>
-        </div>
-
-        <div class="pf-card">
-            <div class="pf-card-header">📎 Связанные документы и оборудование</div>
-            <div class="pf-card-body">
-                <div class="pf-grid-2">
-                    <div class="pf-field">
-                        <label for="{{ form.documents.id_for_label }}">Документы</label>
-                        {{ form.documents }}
-                        {% if form.documents.help_text %}<div class="pf-hint">{{ form.documents.help_text }}</div>{% endif %}
-                        {% if form.documents.errors %}<ul class="errorlist">{% for e in form.documents.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="pf-field">
-                        <label for="{{ form.equipment.id_for_label }}">Оборудование</label>
-                        {{ form.equipment }}
-                        {% if form.equipment.help_text %}<div class="pf-hint">{{ form.equipment.help_text }}</div>{% endif %}
-                        {% if form.equipment.errors %}<ul class="errorlist">{% for e in form.equipment.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="pf-card">
-            <div class="pf-card-body" style="padding:10px 18px;">
-                <div class="pf-actions">
-                    <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
-                    <a href="{% url 'directory:positions:position_list' %}" class="btn btn-sm btn-secondary">← Назад</a>
-                </div>
-            </div>
+        <div class="pf-actions">
+            <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
+            <a href="{% url 'directory:positions:position_list' %}" class="btn btn-sm btn-secondary">← Назад</a>
+            {% if object and can_delete_position %}
+            <a href="{% url 'directory:positions:position_delete' object.pk %}" class="btn btn-sm btn-outline-danger ms-auto">🗑️ Удалить</a>
+            {% endif %}
         </div>
     </form>
 </div>

@@ -1,0 +1,94 @@
+{% extends 'alfa_contracts/layout.html' %}
+{% block gpd_content %}
+<div class="gpd-panel">
+    <header class="gpd-header"><h1>📋 Договоры подряда</h1><div class="gpd-header-actions"><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:settings' %}">⚙️ Настройки</a><a class="btn btn-light btn-sm" href="{% url 'gpd:create' %}">➕ Заключить договор</a></div></header>
+    <div class="gpd-body">
+        <div class="gpd-stats">
+            <a class="gpd-stat{% if f.status == 'overdue' %} active{% endif %}" href="?{{ org_param }}status=overdue"><span>🔴 Срок работ истёк</span><strong class="text-danger">{{ totals.overdue }}</strong></a>
+            <a class="gpd-stat{% if f.status == 'upcoming' %} active{% endif %}" href="?{{ org_param }}status=upcoming"><span>🟡 Заканчиваются за 14 дней</span><strong class="text-warning">{{ totals.upcoming }}</strong></a>
+            <a class="gpd-stat{% if f.status == 'active' %} active{% endif %}" href="?{{ org_param }}status=active"><span>🟢 Действуют</span><strong>{{ totals.active }}</strong></a>
+            <a class="gpd-stat{% if f.status == 'draft' %} active{% endif %}" href="?{{ org_param }}status=draft"><span>📝 Черновики</span><strong>{{ totals.draft }}</strong></a>
+        </div>
+
+        <form class="gpd-topbar" method="get">
+            <div class="gpd-filter gpd-filter-wide">
+                <label for="f-q">🔍 Поиск</label>
+                <input class="form-control form-control-sm" id="f-q" type="search" name="q" value="{{ f.q }}" placeholder="ФИО, номер договора, ИН, телефон">
+            </div>
+            {% if show_organization %}
+            <div class="gpd-filter">
+                <label for="f-org">🏢 Организация</label>
+                <select class="form-select form-select-sm" id="f-org" name="org">
+                    <option value="">Все</option>
+                    {% for org in organizations %}<option value="{{ org.pk }}" {% if f.org == org.pk|stringformat:'s' %}selected{% endif %}>{{ org.short_name_ru|default:org.full_name_ru }}</option>{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            <div class="gpd-filter">
+                <label for="f-status">📌 Состояние</label>
+                <select class="form-select form-select-sm" id="f-status" name="status">
+                    <option value="">Все</option>
+                    {% for value, label in state_filters %}<option value="{{ value }}" {% if f.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="gpd-filter">
+                <label for="f-template">📄 Образец</label>
+                <select class="form-select form-select-sm" id="f-template" name="template">
+                    <option value="">Все</option>
+                    {% for t in templates %}<option value="{{ t.pk }}" {% if f.template == t.pk|stringformat:'s' %}selected{% endif %}>{{ t.name }}{% if show_organization %} · {{ t.organization.short_name_ru }}{% endif %}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="gpd-filter">
+                <label for="f-from">📅 Работы с</label>
+                <input class="form-control form-control-sm" id="f-from" type="date" name="period_from" value="{{ f.period_from|date:'Y-m-d' }}">
+            </div>
+            <div class="gpd-filter">
+                <label for="f-to">📅 по</label>
+                <input class="form-control form-control-sm" id="f-to" type="date" name="period_to" value="{{ f.period_to|date:'Y-m-d' }}">
+            </div>
+            <div class="gpd-filter">
+                <label for="f-acts">📑 Акты</label>
+                <select class="form-select form-select-sm" id="f-acts" name="acts">
+                    <option value="">Все</option>
+                    <option value="without" {% if f.acts == 'without' %}selected{% endif %}>Без актов</option>
+                    <option value="with" {% if f.acts == 'with' %}selected{% endif %}>С актами</option>
+                </select>
+            </div>
+            <div class="gpd-filter-actions">
+                <button class="btn btn-primary btn-sm" type="submit">Найти</button>
+                {% if has_filters or f.org %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'gpd:index' %}">Сбросить</a>{% endif %}
+            </div>
+        </form>
+
+        <div class="gpd-found">Найдено договоров: <strong>{{ page.paginator.count }}</strong></div>
+        <table class="gpd-table">
+            <thead><tr><th>Подрядчик</th>{% if show_organization %}<th>Организация</th>{% endif %}<th>Образец</th><th>Договор</th><th>Период работ</th><th>Акты</th><th>Состояние</th><th></th></tr></thead>
+            <tbody>
+            {% for contract in contracts %}
+            <tr>
+                <td data-label="Подрядчик"><a href="{% url 'gpd:detail' contract.pk %}">{{ contract.contractor_name }}</a></td>
+                {% if show_organization %}<td data-label="Организация">{{ contract.organization.short_name_ru|default:contract.organization.full_name_ru }}</td>{% endif %}
+                <td data-label="Образец">{{ contract.contract_template.name|default:'—' }}</td>
+                <td data-label="Договор">{{ contract.number|default:'б/н' }} от {{ contract.signed_date|date:'d.m.Y' }}</td>
+                <td data-label="Период работ">{{ contract.start_date|date:'d.m.Y' }} — {{ contract.end_date|date:'d.m.Y' }}</td>
+                <td data-label="Акты">{{ contract.acts_count }}</td>
+                <td data-label="Состояние"><span class="gpd-badge gpd-badge-{{ contract.deadline_code }}">{{ contract.deadline_state }}</span></td>
+                <td class="td-acts"><a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:detail' contract.pk %}">Открыть</a></td>
+            </tr>
+            {% empty %}<tr><td colspan="8" class="text-muted">Договоров не найдено.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+
+        {% if page.has_other_pages %}
+        <nav class="gpd-pagination" aria-label="Страницы">
+            {% if page.has_previous %}<a href="?{{ querystring }}&page={{ page.previous_page_number }}">‹</a>{% endif %}
+            {% for number in page.paginator.page_range %}
+                {% if number == page.number %}<span class="current">{{ number }}</span>
+                {% else %}<a href="?{{ querystring }}&page={{ number }}">{{ number }}</a>{% endif %}
+            {% endfor %}
+            {% if page.has_next %}<a href="?{{ querystring }}&page={{ page.next_page_number }}">›</a>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

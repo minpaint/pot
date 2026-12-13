@@ -1,0 +1,19 @@
+{% extends 'alfa_contracts/layout.html' %}
+{% block gpd_content %}
+<section class="gpd-panel">
+    <header class="gpd-header"><h1>📄 {% if template.pk %}Образец «{{ template.name }}»{% else %}Новый образец{% endif %} · {{ organization.short_name_ru }}</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:settings' %}?org={{ organization.pk }}">Назад</a></header>
+    <div class="gpd-body">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="gpd-form">
+                {% for field in form %}{% if field.name != 'is_active' %}{% include 'alfa_contracts/_field.html' %}{% endif %}{% endfor %}
+            </div>
+            <div class="form-check mt-3">{{ form.is_active }} <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }} — отключённый образец нельзя выбрать в новых договорах</label></div>
+            {% if template.pk %}<p class="gpd-help mt-2">Текущий файл: <a href="{% url 'gpd:template_file' template.pk %}">📥 скачать</a>. Новый файл повлияет и на уже заключённые договоры при следующей выгрузке.</p>{% endif %}
+            <p class="gpd-help">Список полей, которые можно использовать в файле, — на странице <a href="{% url 'gpd:settings' %}?org={{ organization.pk }}">настроек</a>.</p>
+            <div class="gpd-actions mt-3"><button class="btn btn-primary" type="submit">Сохранить</button><a class="btn btn-outline-secondary" href="{% url 'gpd:settings' %}?org={{ organization.pk }}">Отмена</a></div>
+        </form>
+    </div>
+</section>
+{% endblock %}

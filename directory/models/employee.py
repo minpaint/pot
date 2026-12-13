@@ -98,6 +98,18 @@ class Employee(models.Model):
         default='',
         help_text="Адрес места проживания. Может быть пустым при импорте и заполнен позже"
     )
+    personal_id = models.CharField(
+        max_length=80, null=True, blank=True,
+        verbose_name="Идентификационный номер"
+    )
+    bank_account = models.CharField(
+        max_length=80, null=True, blank=True,
+        verbose_name="Расчётный счёт"
+    )
+    phone = models.CharField(
+        max_length=50, null=True, blank=True,
+        verbose_name="Телефон"
+    )
     email = models.EmailField(
         verbose_name="Email",
         blank=True,

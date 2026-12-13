@@ -4,6 +4,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.views.static import serve
 from django.http import HttpResponse, Http404
+from django.views.generic import RedirectView
 from directory.error_handlers import error_400, error_403, error_404, error_500
 # Главная страница - обновлённый HomePageView с дашбордом
 from directory.views.home import HomePageView
@@ -83,6 +84,9 @@ def serve_verification_file(request, filename):
 
 
 urlpatterns = [
+    path('gpd/', include('alfa_contracts.urls')),
+    # старые ссылки на раздел договоров подряда
+    re_path(r'^alfa/(?P<rest>.*)$', RedirectView.as_view(url='/gpd/%(rest)s', query_string=True, permanent=False)),
     # Главная страница - дашборд + быстрый доступ + статистика + сотрудники
     path('', HomePageView.as_view(), name='home'),
 

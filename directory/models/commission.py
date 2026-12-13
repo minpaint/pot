@@ -1,5 +1,6 @@
 from django.db import models
 from django.core.exceptions import ValidationError
+from dateutil.relativedelta import relativedelta
 
 class Commission(models.Model):
     """
@@ -130,6 +131,13 @@ class CommissionMember(models.Model):
         default='member'
     )
     is_active = models.BooleanField('Активен', default=True)
+    last_knowledge_check_date = models.DateField('Дата проверки знаний', null=True, blank=True)
+
+    @property
+    def next_knowledge_check_date(self):
+        if self.last_knowledge_check_date:
+            return self.last_knowledge_check_date + relativedelta(years=3)
+        return None
 
     class Meta:
         verbose_name = '👤 Участник комиссии'

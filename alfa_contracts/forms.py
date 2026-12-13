@@ -1,0 +1,267 @@
+from django import forms
+from django.db.models import Q
+from django.core.validators import MinValueValidator
+from directory.models import Employee, Position
+from directory.utils.permissions import AccessControlHelper
+from .models import Act, Contract, ContractTemplate, CustomerProfile
+
+
+class DateInput(forms.DateInput):
+    input_type = 'date'
+
+
+def user_organizations(user):
+    """Организации, с договорами которых может работать пользователь."""
+    return AccessControlHelper.get_accessible_organizations(user).order_by('short_name_ru')
+
+
+def contractor_queryset(organizations):
+    return Employee.objects.visible().filter(
+        organization__in=organizations, contract_type='contractor',
+    ).order_by('full_name_nominative')
+
+
+class OrganizationChoiceMixin:
+    """Поле «Организация» из доступных пользователю; при одной — выбрана сразу."""
+
+    def setup_organization(self, user):
+        self.organizations = user_organizations(user)
+        field = self.fields['organization']
+        field.queryset = self.organizations
+        field.required = True
+        field.label_from_instance = lambda org: org.short_name_ru or org.full_name_ru
+        field.widget.attrs['class'] = 'form-select'
+        if not self.is_bound and not self.initial.get('organization') and len(self.organizations) == 1:
+            self.initial['organization'] = self.organizations[0].pk
+
+
+class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
+    class Meta:
+        model = Contract
+        exclude = ['template']
+        widgets = {
+            'signed_date': DateInput(),
+            'start_date': DateInput(),
+            'end_date': DateInput(),
+        }
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+        self.setup_organization(user)
+        template_field = self.fields['contract_template']
+        template_field.widget.attrs['class'] = 'form-select'
+        template_field.required = True
+        current = self.instance.contract_template_id
+        template_field.queryset = ContractTemplate.objects.filter(
+            organization__in=self.organizations, kind=ContractTemplate.KIND_CONTRACT,
+        ).filter(Q(is_active=True) | Q(pk=current)).order_by('name')
+        template_field.help_text = 'Образцы организации настраиваются в разделе «⚙️ Настройки».'
+        self.fields['status'].widget.attrs['class'] = 'form-select'
+        self.fields['contractor_name'].required = False
+        self.fields['employee'].widget.attrs['class'] = 'form-select'
+        self.fields['employee'].queryset = contractor_queryset(self.organizations)
+        self.fields['employee'].help_text = 'Выберите подрядчика из справочника или введите ФИО вручную.'
+        for name in ('gross', 'tax', 'social', 'net', 'gross_wb', 'tax_wb', 'social_wb', 'net_wb'):
+            self.fields[name].validators.append(MinValueValidator(0))
+            self.fields[name].widget.attrs['min'] = 0
+
+    def clean(self):
+        data = super().clean()
+        employee = data.get('employee')
+        organization = data.get('organization')
+        if employee and organization and employee.organization_id != organization.pk:
+            self.add_error('employee', 'Подрядчик относится к другой организации.')
+        elif employee:
+            data['contractor_name'] = employee.full_name_nominative
+        elif not data.get('contractor_name'):
+            self.add_error('contractor_name', 'Укажите ФИО или выберите подрядчика.')
+        return data
+
+    REQUISITES = ('personal_id', 'bank_account', 'phone')
+
+    def templates_data(self):
+        """Организация и вторая ставка каждого образца — для скрипта формы."""
+        return {
+            str(t.pk): {'organization': t.organization_id, 'second_rate': t.second_rate_label}
+            for t in self.fields['contract_template'].queryset
+        }
+
+    def save(self, commit=True):
+        contract = super().save(commit)
+        if commit and contract.employee:
+            self.update_employee_card(contract)
+        return contract
+
+    def update_employee_card(self, contract):
+        """Переносит реквизиты из договора в карточку подрядчика.
+
+        Заполняет пустые поля карточки и сохраняет исправления, сделанные в форме;
+        пустые значения и нетронутые поля старых договоров карточку не меняют.
+        """
+        employee = contract.employee
+        updates = {}
+        for name in self.REQUISITES:
+            value = getattr(contract, name)
+            if value and (name in self.changed_data or not getattr(employee, name)):
+                updates[name] = value
+        if contract.address and not employee.place_of_residence:
+            updates['place_of_residence'] = contract.address
+        if updates:
+            # update() не запускает пересчёт медосмотров и прочие сигналы сотрудника
+            Employee.objects.filter(pk=employee.pk).update(**updates)
+
+    def autofill_data(self):
+        """Данные для подстановки в форму при выборе подрядчика из справочника.
+
+        Реквизиты берутся из карточки сотрудника, а если там пусто — из последнего
+        договора с этим подрядчиком. Условия оплаты — всегда из последнего договора.
+        """
+        employees = self.fields['employee'].queryset
+        latest = {}
+        for contract in Contract.objects.filter(employee__in=employees).order_by('signed_date', 'id'):
+            latest[contract.employee_id] = contract
+
+        data = {}
+        for employee in employees:
+            previous = latest.get(employee.pk)
+            requisites = {
+                name: getattr(employee, name) or getattr(previous, name, '')
+                for name in self.REQUISITES
+            }
+            requisites['contractor_name'] = employee.full_name_nominative
+            requisites['address'] = getattr(previous, 'address', '') or employee.place_of_residence
+            terms = {}
+            if previous:
+                for name in ('contract_template', 'gross', 'tax', 'social', 'net',
+                             'gross_wb', 'tax_wb', 'social_wb', 'net_wb'):
+                    value = getattr(previous, name)
+                    terms[name] = '' if value is None else str(value)
+            data[str(employee.pk)] = {
+                'organization': employee.organization_id, 'requisites': requisites, 'terms': terms,
+            }
+        return data
+
+
+class ContractorForm(OrganizationChoiceMixin, forms.Form):
+    """Заведение подрядчика в справочник сотрудников из формы договора."""
+    POSITION_NAME = 'Подрядчик'
+
+    organization = forms.ModelChoiceField(
+        queryset=None, error_messages={'required': 'Выберите организацию.'},
+    )
+    contractor_name = forms.CharField(
+        max_length=255, error_messages={'required': 'Укажите ФИО подрядчика.'},
+    )
+    address = forms.CharField(max_length=400, required=False)
+    personal_id = forms.CharField(max_length=80, required=False)
+    bank_account = forms.CharField(max_length=80, required=False)
+    phone = forms.CharField(max_length=50, required=False)
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.setup_organization(user)
+
+    def save(self):
+        """Возвращает (сотрудник, создан ли). Повторное нажатие не плодит дубли."""
+        data = self.cleaned_data
+        values = {name: data[name] for name in ContractForm.REQUISITES if data[name]}
+        if data['address']:
+            values['place_of_residence'] = data['address']
+
+        # тёзки с разными идентификационными номерами — разные люди
+        organization = data['organization']
+        namesakes = contractor_queryset([organization]).filter(
+            full_name_nominative__iexact=data['contractor_name'],
+        )
+        for employee in namesakes:
+            if data['personal_id'] and employee.personal_id and employee.personal_id != data['personal_id']:
+                continue
+            if values:
+                Employee.objects.filter(pk=employee.pk).update(**values)
+            return employee, False
+
+        positions = Position.objects.filter(
+            organization=organization, position_name=self.POSITION_NAME,
+            subdivision=None, department=None,
+        )
+        position = positions.first() or Position.objects.create(
+            organization=organization, position_name=self.POSITION_NAME,
+        )
+        employee = Employee.objects.create(
+            organization=organization, position=position, contract_type='contractor',
+            full_name_nominative=data['contractor_name'], **values,
+        )
+        return employee, True
+
+
+class CustomerProfileForm(forms.ModelForm):
+    class Meta:
+        model = CustomerProfile
+        exclude = ['organization']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+
+
+class ContractTemplateForm(forms.ModelForm):
+    """Загрузка образца: проверяет, что файл открывается и в нём нет неизвестных полей."""
+
+    class Meta:
+        model = ContractTemplate
+        fields = ['kind', 'name', 'file', 'second_rate_label', 'is_active']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+        self.fields['kind'].widget.attrs['class'] = 'form-select'
+        self.fields['is_active'].widget.attrs['class'] = 'form-check-input'
+        self.fields['file'].widget.attrs['accept'] = '.docx'
+        if self.instance.pk:
+            # вид документа не меняется: договоры уже ссылаются на образец
+            self.fields['kind'].disabled = True
+            self.fields['file'].required = False
+            self.fields['file'].help_text = 'Оставьте пустым, чтобы не менять файл.'
+
+    def clean(self):
+        data = super().clean()
+        upload = self.files.get(self.add_prefix('file'))
+        kind = data.get('kind')
+        if upload and kind:
+            from .documents import unknown_variables
+            try:
+                unknown = unknown_variables(upload, kind)
+            except Exception:
+                self.add_error('file', 'Не удалось прочитать файл. Сохраните его в Word в формате .docx.')
+            else:
+                if unknown:
+                    self.add_error('file', 'Неизвестные поля: ' + ', '.join(sorted(unknown))
+                                   + '. Проверьте написание по списку переменных.')
+            upload.seek(0)
+        if kind == ContractTemplate.KIND_ACT:
+            data['second_rate_label'] = ''
+        return data
+
+
+class ActForm(forms.ModelForm):
+    class Meta:
+        model = Act
+        exclude = ['contract']
+        widgets = {
+            'date': DateInput(),
+            'period_start': DateInput(),
+            'period_end': DateInput(),
+            'description': forms.Textarea(attrs={'rows': 3}),
+            'remarks': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs['class'] = 'form-control'
+        self.fields['amount'].validators.append(MinValueValidator(0))
+        self.fields['amount'].widget.attrs['min'] = 0

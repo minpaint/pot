@@ -1,0 +1,75 @@
+{% extends 'alfa_contracts/layout.html' %}
+{% block gpd_content %}
+<section class="gpd-panel">
+    <header class="gpd-header"><h1>⚙️ Настройки договоров подряда{% if not show_organization %} · {{ organization.short_name_ru }}{% endif %}</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:index' %}">← Реестр</a></header>
+    <div class="gpd-body">
+        {% if show_organization %}
+        <form class="gpd-topbar" method="get">
+            <div class="gpd-filter gpd-filter-wide">
+                <label for="s-org">🏢 Организация</label>
+                <select class="form-select form-select-sm" id="s-org" name="org" onchange="this.form.submit()">
+                    {% for org in organizations %}<option value="{{ org.pk }}" {% if org.pk == organization.pk %}selected{% endif %}>{{ org.short_name_ru|default:org.full_name_ru }}</option>{% endfor %}
+                </select>
+            </div>
+        </form>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="org" value="{{ organization.pk }}">
+            <div class="gpd-block">
+                <h2 class="gpd-block-title">🏢 Реквизиты заказчика{% if not profile_saved %} <span class="gpd-badge gpd-badge-upcoming">не заполнены</span>{% endif %}</h2>
+                <div class="gpd-block-body">
+                    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                    <div class="gpd-form">
+                        {% for field in form %}{% include 'alfa_contracts/_field.html' %}{% endfor %}
+                    </div>
+                    <div class="gpd-actions mt-3"><button class="btn btn-primary btn-sm" type="submit">💾 Сохранить реквизиты</button></div>
+                </div>
+            </div>
+        </form>
+
+        <div class="gpd-block">
+            <h2 class="gpd-block-title">📄 Образцы документов Word</h2>
+            <div class="gpd-block-body">
+                <div class="gpd-actions mb-3">
+                    <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_create' %}?org={{ organization.pk }}">➕ Образец договора</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_create' %}?org={{ organization.pk }}&kind=act">➕ Образец акта</a>
+                </div>
+                <table class="gpd-table">
+                    <thead><tr><th>Название</th><th>Документ</th><th>Вторая ставка</th><th>Договоров</th><th>Состояние</th><th></th></tr></thead>
+                    <tbody>
+                    {% for t in templates %}
+                    <tr>
+                        <td data-label="Название">{{ t.name }}</td>
+                        <td data-label="Документ">{{ t.get_kind_display }}</td>
+                        <td data-label="Вторая ставка">{{ t.second_rate_label|default:'—' }}</td>
+                        <td data-label="Договоров">{% if t.kind == 'contract' %}{{ t.used }}{% else %}—{% endif %}</td>
+                        <td data-label="Состояние">{% if t.is_active %}<span class="gpd-badge gpd-badge-active">используется</span>{% else %}<span class="gpd-badge gpd-badge-muted">отключён</span>{% endif %}</td>
+                        <td class="td-acts"><div class="gpd-actions justify-content-end">
+                            <a class="btn btn-outline-secondary btn-sm" href="{% url 'gpd:template_file' t.pk %}">📥 Скачать</a>
+                            <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_edit' t.pk %}">✏️ Изменить</a>
+                        </div></td>
+                    </tr>
+                    {% empty %}<tr><td colspan="6" class="text-muted">Образцов пока нет — загрузите файл Word с полями из списка ниже.</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+                <div class="gpd-help mt-2">Для акта используется последний обновлённый образец со статусом «используется».</div>
+            </div>
+        </div>
+
+        <div class="gpd-block">
+            <h2 class="gpd-block-title">🧩 Поля для образцов</h2>
+            <div class="gpd-block-body">
+                <p class="gpd-help">Вставьте поле в документ Word в двойных фигурных скобках, например <span class="gpd-code">{% templatetag openvariable %} customer_name {% templatetag closevariable %}</span>. При выгрузке на его место подставится значение.</p>
+                {% for title, variables in variable_groups %}
+                <div class="gpd-subtitle">{{ title }}</div>
+                <table class="gpd-table">
+                    <tbody>{% for name, label in variables %}<tr><td data-label="Поле"><span class="gpd-code">{% templatetag openvariable %} {{ name }} {% templatetag closevariable %}</span></td><td data-label="Значение">{{ label }}</td></tr>{% endfor %}</tbody>
+                </table>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

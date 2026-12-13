@@ -238,6 +238,23 @@
                     {{ form.place_of_residence }}
                     {% if form.place_of_residence.errors %}<ul class="errorlist">{% for e in form.place_of_residence.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
                 </div>
+                <div class="ef-grid-2">
+                    <div class="ef-field">
+                        <label for="{{ form.personal_id.id_for_label }}">Идентификационный номер</label>
+                        {{ form.personal_id }}
+                        {% if form.personal_id.errors %}<ul class="errorlist">{% for e in form.personal_id.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                    <div class="ef-field">
+                        <label for="{{ form.bank_account.id_for_label }}">Расчётный счёт</label>
+                        {{ form.bank_account }}
+                        {% if form.bank_account.errors %}<ul class="errorlist">{% for e in form.bank_account.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                    <div class="ef-field">
+                        <label for="{{ form.phone.id_for_label }}">Телефон</label>
+                        {{ form.phone }}
+                        {% if form.phone.errors %}<ul class="errorlist">{% for e in form.phone.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                    </div>
+                </div>
             </div>
         </div>
 

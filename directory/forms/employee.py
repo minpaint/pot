@@ -21,6 +21,7 @@ class EmployeeForm(OrganizationRestrictionFormMixin, forms.ModelForm):
             "full_name_nominative",
             "full_name_by",
             "date_of_birth", "place_of_residence", "email",
+            "personal_id", "bank_account", "phone",
             "organization", "subdivision", "department", "position",
             "hire_date", "start_date", "work_schedule",
             "education_level",

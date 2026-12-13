@@ -467,6 +467,11 @@
 
         {% if user.is_authenticated %}
         <ul class="sidebar-nav">
+            {% if perms.alfa_contracts.access_gpd %}
+            <li class="nav-item">
+                <a class="nav-link" href="{% url 'gpd:index' %}">📋 Договоры подряда</a>
+            </li>
+            {% endif %}
             <!-- Секция: Основное -->
             <div class="sidebar-section" onclick="toggleSection('main')">
                 <span>Основное</span>

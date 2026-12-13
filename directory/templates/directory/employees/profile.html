@@ -189,6 +189,24 @@
                                     <td>{{ employee.place_of_residence }}</td>
                                 </tr>
                                 {% endif %}
+                                {% if employee.personal_id %}
+                                <tr>
+                                    <td>Идентификационный номер:</td>
+                                    <td>{{ employee.personal_id }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if employee.bank_account %}
+                                <tr>
+                                    <td>Расчётный счёт:</td>
+                                    <td>{{ employee.bank_account }}</td>
+                                </tr>
+                                {% endif %}
+                                {% if employee.phone %}
+                                <tr>
+                                    <td>Телефон:</td>
+                                    <td>{{ employee.phone }}</td>
+                                </tr>
+                                {% endif %}
                                 {% if employee.email %}
                                 <tr>
                                     <td>Email:</td>

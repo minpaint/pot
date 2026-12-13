@@ -39,6 +39,11 @@ class HomePageView(LoginRequiredMixin, TemplateView):
     )
     REPEATED_INSTRUCTION_CATEGORY = 'Повторный инструктаж'
 
+    def get(self, request, *args, **kwargs):
+        if request.user.username == 'alfa' and not request.user.is_superuser:
+            return redirect('gpd:index')
+        return super().get(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         """📊 Получение данных для шаблона"""
         context = super().get_context_data(**kwargs)

@@ -1,0 +1,198 @@
+{% extends 'alfa_contracts/layout.html' %}
+{% block gpd_content %}
+<section class="gpd-panel">
+    <header class="gpd-header"><h1>📄 {{ title }}</h1><a class="btn btn-outline-light btn-sm" href="{% if contract %}{% url 'gpd:detail' contract.pk %}{% else %}{% url 'gpd:index' %}{% endif %}">Назад</a></header>
+    <div class="gpd-body">
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <form method="post" id="contract-form">
+            {% csrf_token %}
+
+            <div class="gpd-block">
+                <h2 class="gpd-block-title">👤 Подрядчик</h2>
+                <div class="gpd-block-body">
+                    <div class="gpd-form">
+                        {% if show_organization %}
+                        {% include 'alfa_contracts/_field.html' with field=form.organization %}
+                        {% else %}
+                        {{ form.organization.as_hidden }}
+                        {% endif %}
+                        {% include 'alfa_contracts/_field.html' with field=form.employee %}
+                        {% include 'alfa_contracts/_field.html' with field=form.contractor_name %}
+                        {% include 'alfa_contracts/_field.html' with field=form.address %}
+                        {% include 'alfa_contracts/_field.html' with field=form.personal_id %}
+                        {% include 'alfa_contracts/_field.html' with field=form.bank_account %}
+                        {% include 'alfa_contracts/_field.html' with field=form.phone %}
+                    </div>
+                    <div class="gpd-actions mt-3">
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="contractor-save" data-url="{% url 'gpd:contractor_save' %}">💾 Сохранить подрядчика в справочник</button>
+                    </div>
+                    <div class="small mt-2" id="contractor-status" role="status"></div>
+                </div>
+            </div>
+
+            <div class="gpd-block">
+                <h2 class="gpd-block-title">📋 Договор</h2>
+                <div class="gpd-block-body">
+                    <div class="gpd-form">
+                        {% include 'alfa_contracts/_field.html' with field=form.contract_template %}
+                        {% include 'alfa_contracts/_field.html' with field=form.number %}
+                        {% include 'alfa_contracts/_field.html' with field=form.signed_date %}
+                        {% include 'alfa_contracts/_field.html' with field=form.status %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="gpd-block">
+                <h2 class="gpd-block-title">📅 Сроки работ</h2>
+                <div class="gpd-block-body">
+                    <div class="gpd-form">
+                        {% include 'alfa_contracts/_field.html' with field=form.start_date %}
+                        {% include 'alfa_contracts/_field.html' with field=form.end_date %}
+                    </div>
+                    <div class="gpd-help mt-2">В контроль сроков попадают договоры со статусом «Заключён».</div>
+                </div>
+            </div>
+
+            <div class="gpd-block">
+                <h2 class="gpd-block-title">💰 Оплата</h2>
+                <div class="gpd-block-body">
+                    <div class="gpd-form gpd-form-money">
+                        {% include 'alfa_contracts/_field.html' with field=form.gross %}
+                        {% include 'alfa_contracts/_field.html' with field=form.tax %}
+                        {% include 'alfa_contracts/_field.html' with field=form.social %}
+                        {% include 'alfa_contracts/_field.html' with field=form.net %}
+                    </div>
+                    <div id="wb-rate">
+                        <div class="gpd-subtitle">📦 Вторая ставка: <span id="wb-rate-label"></span></div>
+                        <div class="gpd-form gpd-form-money">
+                            {% include 'alfa_contracts/_field.html' with field=form.gross_wb %}
+                            {% include 'alfa_contracts/_field.html' with field=form.tax_wb %}
+                            {% include 'alfa_contracts/_field.html' with field=form.social_wb %}
+                            {% include 'alfa_contracts/_field.html' with field=form.net_wb %}
+                        </div>
+                    </div>
+                    <div class="gpd-help mt-2">Налоги и взносы вводятся вручную.</div>
+                </div>
+            </div>
+
+            <div class="gpd-actions mt-3"><button class="btn btn-primary" type="submit">Сохранить</button><a class="btn btn-outline-secondary" href="{% if contract %}{% url 'gpd:detail' contract.pk %}{% else %}{% url 'gpd:index' %}{% endif %}">Отмена</a></div>
+        </form>
+    </div>
+</section>
+{{ autofill|json_script:"contractor-autofill" }}
+{{ templates_data|json_script:"contract-templates" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('contract-form');
+    const data = JSON.parse(document.getElementById('contractor-autofill').textContent);
+    const field = name => form.elements[name];
+    const wbBlock = document.getElementById('wb-rate');
+
+    // Вторая ставка нужна только для образцов, где она задана
+    const templates = JSON.parse(document.getElementById('contract-templates').textContent);
+    const toggleWb = () => {
+        const template = templates[field('contract_template').value];
+        const label = template ? template.second_rate : '';
+        wbBlock.hidden = !label;
+        document.getElementById('wb-rate-label').textContent = label;
+    };
+
+    // Условия оплаты подставляются в пустые поля или поверх ранее подставленных;
+    // введённое вручную не затирается
+    form.addEventListener('input', event => { delete event.target.dataset.autofilled; });
+
+    field('employee').addEventListener('change', () => {
+        const item = data[field('employee').value];
+        const requisites = item ? item.requisites : {};
+        ['contractor_name', 'address', 'personal_id', 'bank_account', 'phone'].forEach(name => {
+            field(name).value = requisites[name] || '';
+        });
+        const terms = item ? item.terms : {};
+        ['contract_template', 'gross', 'tax', 'social', 'net', 'gross_wb', 'tax_wb', 'social_wb', 'net_wb'].forEach(name => {
+            const input = field(name);
+            if (input.value && !input.dataset.autofilled) return;
+            input.value = terms[name] || '';
+            if (input.value) input.dataset.autofilled = '1';
+            else delete input.dataset.autofilled;
+        });
+        toggleWb();
+        toggleSave();
+        showStatus('');
+    });
+
+    // Кнопка нужна только пока подрядчик не выбран из справочника
+    const saveButton = document.getElementById('contractor-save');
+    const status = document.getElementById('contractor-status');
+    const toggleSave = () => { saveButton.hidden = !!field('employee').value; };
+    const showStatus = (text, isError) => {
+        status.textContent = text;
+        status.className = 'small mt-2 ' + (isError ? 'text-danger' : 'text-success');
+    };
+
+    saveButton.addEventListener('click', async () => {
+        const body = new FormData();
+        ['csrfmiddlewaretoken', 'organization', 'contractor_name', 'address', 'personal_id', 'bank_account', 'phone'].forEach(name => {
+            body.append(name, field(name).value);
+        });
+        saveButton.disabled = true;
+        try {
+            const response = await fetch(saveButton.dataset.url, { method: 'POST', body });
+            const result = await response.json();
+            if (!response.ok) {
+                showStatus(result.error, true);
+                return;
+            }
+            const select = field('employee');
+            if (!Array.from(select.options).some(option => option.value === String(result.id))) {
+                select.add(new Option(result.label, result.id));
+            }
+            select.value = String(result.id);
+            data[result.id] = result.autofill;
+            Object.entries(result.autofill.requisites).forEach(([name, value]) => { field(name).value = value || ''; });
+            toggleSave();
+            showStatus(result.created ? 'Подрядчик сохранён в справочник.' : 'Такой подрядчик уже есть в справочнике — он выбран.');
+        } catch (error) {
+            showStatus('Не удалось сохранить. Обновите страницу и повторите.', true);
+        } finally {
+            saveButton.disabled = false;
+        }
+    });
+
+    // В списках подрядчиков и образцов — только выбранная организация
+    const filterContractors = () => {
+        const org = field('organization').value;
+        const templateSelect = field('contract_template');
+        Array.from(templateSelect.options).forEach(option => {
+            const item = templates[option.value];
+            option.hidden = !!(item && org && String(item.organization) !== org);
+        });
+        const currentTemplate = templates[templateSelect.value];
+        if (currentTemplate && org && String(currentTemplate.organization) !== org) {
+            templateSelect.value = '';
+            toggleWb();
+        }
+        const select = field('employee');
+        Array.from(select.options).forEach(option => {
+            const item = data[option.value];
+            option.hidden = !!(item && org && String(item.organization) !== org);
+        });
+        const current = data[select.value];
+        if (current && org && String(current.organization) !== org) {
+            select.value = '';
+            select.dispatchEvent(new Event('change'));
+        }
+    };
+    if (field('organization').tagName === 'SELECT') {
+        field('organization').addEventListener('change', filterContractors);
+    }
+    filterContractors();
+
+    field('contract_template').addEventListener('change', toggleWb);
+    toggleWb();
+    toggleSave();
+})();
+</script>
+{% endblock %}

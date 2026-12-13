@@ -62,6 +62,7 @@ LOCAL_APPS = [
     'contracts',  # Договоры и акты (только суперпользователь) 💼
     'taxes',  # Расчёт налогов ИП (только суперпользователь) 💰
     'tasks.apps.TasksConfig',  # Списки задач по организациям ✅
+    'alfa_contracts.apps.AlfaContractsConfig',
 ]
 
 # Добавляем debug_toolbar только если не в режиме тестирования и DEBUG=True

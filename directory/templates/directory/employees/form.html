@@ -109,247 +109,147 @@
 }
 
 /* ── Сетка полей ── */
-.ef-grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 20px;
-}
-.ef-grid-3 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 0 20px;
-}
+.ef-wrap { max-width: 1320px; }
+.ef-grid { display: grid; gap: 0 14px; }
+.ef-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.ef-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+.ef-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 14px; }
+.ef-span-2 { grid-column: span 2; }
+.ef-span-3 { grid-column: span 3; }
+.ef-span-4 { grid-column: 1 / -1; }
+.ef-card-body { padding: 14px 16px 4px; }
+.ef-card-header { padding: 8px 16px; }
+.ef-field { margin-bottom: 12px; min-width: 0; }
+.ef-field label { font-size: 0.72rem; margin-bottom: 3px; }
+.ef-field input[type="text"], .ef-field input[type="email"], .ef-field input[type="date"],
+.ef-field input[type="number"], .ef-field select, .ef-field textarea { padding: 5px 9px; }
+.ef-field textarea { min-height: 38px; height: 38px; }
+.ef-field.has-error input, .ef-field.has-error select { border-color: #e74c3c; }
+.ef-card-hint { margin-left: auto; font-weight: 400; font-size: 0.75rem; color: #9aa0ac; }
 
 /* ── Чекбокс ── */
-.ef-checkbox {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 0;
-}
-.ef-checkbox input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
-    cursor: pointer;
-}
-.ef-checkbox label {
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: #2c3e50;
-    cursor: pointer;
-    margin: 0;
-    text-transform: none;
-    letter-spacing: 0;
+.ef-checkbox { display: flex; align-items: center; gap: 8px; padding: 2px 0 12px; }
+.ef-checkbox input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+.ef-checkbox label { font-size: 0.86rem; font-weight: 600; color: #2c3e50; cursor: pointer; margin: 0; }
+
+/* ── Заголовок с действиями ── */
+.ef-page-header .ef-name { font-size: 0.85rem; opacity: 0.85; }
+.ef-page-header .btn-light { font-weight: 600; }
+
+/* ── Панель кнопок снизу (прилипает к низу экрана) ── */
+.ef-actions {
+    position: sticky; bottom: 0; z-index: 5;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    background: #fff; border-radius: 10px; padding: 10px 16px;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.08); margin-bottom: 18px;
 }
 
-/* ── Панель кнопок ── */
-.ef-actions {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
+/* ── Средние экраны: колонки друг под другом ── */
+@media (max-width: 1199px) {
+    .ef-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ef-grid-4 .ef-span-3 { grid-column: 1 / -1; }
 }
 
 /* ── Мобильная адаптация ── */
 @media (max-width: 767px) {
-    .ef-grid-2,
-    .ef-grid-3 { grid-template-columns: 1fr; }
-    .ef-actions .btn { width: 100%; text-align: center; }
-    .ef-actions { flex-direction: column; }
+    .ef-grid-2, .ef-grid-3, .ef-grid-4 { grid-template-columns: 1fr; }
+    .ef-span-2, .ef-span-3, .ef-span-4 { grid-column: auto; }
+    .ef-page-header { flex-direction: column; align-items: stretch; }
+    .ef-page-header .btn { width: 100%; }
+    .ef-actions { flex-direction: column; align-items: stretch; }
+    .ef-actions .btn { width: 100%; text-align: center; margin-left: 0 !important; }
+    .ef-card-hint { display: none; }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="container-fluid mt-3">
-
-    <!-- Заголовок -->
-    <div class="ef-page-header">
-        <span>{% if object %}✏️{% else %}➕{% endif %}</span>
-        <span class="ef-title">{{ title }}</span>
-        {% if object %}
-        <span style="font-size:0.82rem;opacity:0.8;">{{ object.full_name_nominative }}</span>
-        {% endif %}
-    </div>
-
+<div class="container-fluid mt-3 ef-wrap">
     <form method="post" novalidate>
         {% csrf_token %}
 
-        <!-- Кнопки сверху -->
-        <div class="ef-card" style="margin-bottom:14px;">
-            <div class="ef-card-body" style="padding:10px 18px;">
-                <div class="ef-actions">
-                    <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
-                    <a href="{% if object %}{% url 'directory:employees:employee_profile' object.pk %}{% else %}{% url 'directory:employees:employee_list' %}{% endif %}"
-                       class="btn btn-sm btn-secondary">← Назад</a>
-                    {% if object %}
-                    <a href="{% url 'directory:employees:employee_delete' object.pk %}"
-                       class="btn btn-sm btn-outline-danger ms-auto">🚫 Уволить</a>
-                    {% endif %}
-                </div>
-            </div>
+        <!-- Заголовок с основными действиями -->
+        <div class="ef-page-header">
+            <span>{% if object %}✏️{% else %}➕{% endif %}</span>
+            <span class="ef-title">{{ title }}{% if object %} <span class="ef-name">· {{ object.full_name_nominative }}</span>{% endif %}</span>
+            <button type="submit" class="btn btn-sm btn-light">💾 Сохранить</button>
+            <a href="{% if object %}{% url 'directory:employees:employee_profile' object.pk %}{% else %}{% url 'directory:employees:employee_list' %}{% endif %}" class="btn btn-sm btn-outline-light">← Назад</a>
         </div>
 
-        <!-- Глобальные ошибки формы -->
         {% if form.non_field_errors %}
-        <div class="alert alert-danger" style="border-radius:10px;font-size:0.88rem;">
-            {{ form.non_field_errors }}
-        </div>
+        <div class="alert alert-danger" style="border-radius:10px;font-size:0.88rem;">{{ form.non_field_errors }}</div>
         {% endif %}
 
-        <!-- 1. Личные данные -->
-        <div class="ef-card">
-            <div class="ef-card-header">👤 Личные данные</div>
-            <div class="ef-card-body">
-                <div class="ef-grid-2">
-                    <div class="ef-field">
-                        <label for="{{ form.hire_date.id_for_label }}">Дата приема на работу</label>
-                        {{ form.hire_date }}
-                        {% if form.hire_date.errors %}<ul class="errorlist">{% for e in form.hire_date.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.start_date.id_for_label }}">Дата начала работы</label>
-                        {{ form.start_date }}
-                        {% if form.start_date.errors %}<ul class="errorlist">{% for e in form.start_date.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.full_name_nominative.id_for_label }}">ФИО (именительный падеж)</label>
-                        {{ form.full_name_nominative }}
-                        {% if form.full_name_nominative.errors %}<ul class="errorlist">{% for e in form.full_name_nominative.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.full_name_by.id_for_label }}">ФИО (белорусский)</label>
-                        {{ form.full_name_by }}
-                        {% if form.full_name_by.errors %}<ul class="errorlist">{% for e in form.full_name_by.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.date_of_birth.id_for_label }}">Дата рождения</label>
-                        {{ form.date_of_birth }}
-                        {% if form.date_of_birth.errors %}<ul class="errorlist">{% for e in form.date_of_birth.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.email.id_for_label }}">Email</label>
-                        {{ form.email }}
-                        {% if form.email.errors %}<ul class="errorlist">{% for e in form.email.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <div class="row g-3">
+            <!-- Левая колонка: человек -->
+            <div class="col-xl-7">
+                <div class="ef-card">
+                    <div class="ef-card-header">👤 Личные данные</div>
+                    <div class="ef-card-body ef-grid-4">
+                        {% include 'directory/employees/_ef_field.html' with field=form.full_name_nominative span=2 label="ФИО" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.full_name_by span=2 label="ФИО (белорусский)" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.date_of_birth label="Дата рождения" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.phone label="📞 Телефон" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.email span=2 label="✉️ Email" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.place_of_residence span=4 label="🏠 Место проживания" %}
                     </div>
                 </div>
-                <div class="ef-field">
-                    <label for="{{ form.place_of_residence.id_for_label }}">Место проживания</label>
-                    {{ form.place_of_residence }}
-                    {% if form.place_of_residence.errors %}<ul class="errorlist">{% for e in form.place_of_residence.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+                <div class="ef-card">
+                    <div class="ef-card-header">💳 Реквизиты <span class="ef-card-hint">подставляются в договоры подряда</span></div>
+                    <div class="ef-card-body ef-grid-2">
+                        {% include 'directory/employees/_ef_field.html' with field=form.personal_id label="Идентификационный номер" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.bank_account label="Расчётный счёт (IBAN)" %}
+                    </div>
                 </div>
-                <div class="ef-grid-2">
-                    <div class="ef-field">
-                        <label for="{{ form.personal_id.id_for_label }}">Идентификационный номер</label>
-                        {{ form.personal_id }}
-                        {% if form.personal_id.errors %}<ul class="errorlist">{% for e in form.personal_id.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+
+                <div class="ef-card">
+                    <div class="ef-card-header">📊 Образование и СИЗ</div>
+                    <div class="ef-card-body ef-grid-4">
+                        {% include 'directory/employees/_ef_field.html' with field=form.education_level span=2 label="🎓 Образование" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.prior_qualification span=2 label="Имеющаяся квалификация" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.height label="Рост" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.clothing_size label="👕 Размер одежды" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.shoe_size label="👞 Размер обуви" %}
                     </div>
-                    <div class="ef-field">
-                        <label for="{{ form.bank_account.id_for_label }}">Расчётный счёт</label>
-                        {{ form.bank_account }}
-                        {% if form.bank_account.errors %}<ul class="errorlist">{% for e in form.bank_account.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+            </div>
+
+            <!-- Правая колонка: работа -->
+            <div class="col-xl-5">
+                <div class="ef-card">
+                    <div class="ef-card-header">🏢 Место работы</div>
+                    <div class="ef-card-body ef-grid-2">
+                        {% include 'directory/employees/_ef_field.html' with field=form.organization span=4 label="Организация" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.subdivision label="Подразделение" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.department label="Отдел" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.position span=4 label="Должность" %}
                     </div>
-                    <div class="ef-field">
-                        <label for="{{ form.phone.id_for_label }}">Телефон</label>
-                        {{ form.phone }}
-                        {% if form.phone.errors %}<ul class="errorlist">{% for e in form.phone.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+
+                <div class="ef-card">
+                    <div class="ef-card-header">📅 Приём и график</div>
+                    <div class="ef-card-body ef-grid-2">
+                        {% include 'directory/employees/_ef_field.html' with field=form.hire_date label="Дата приёма" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.start_date label="Дата начала работы" %}
+                        {% include 'directory/employees/_ef_field.html' with field=form.work_schedule span=4 label="График работы" %}
+                        <div class="ef-checkbox ef-span-4">
+                            {{ form.is_contractor }}
+                            <label for="{{ form.is_contractor.id_for_label }}">Подрядчик (сторонняя организация)</label>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- 2. Место работы -->
-        <div class="ef-card">
-            <div class="ef-card-header">🏢 Место работы</div>
-            <div class="ef-card-body">
-                <div class="ef-grid-2">
-                    <div class="ef-field">
-                        <label for="{{ form.organization.id_for_label }}">Организация</label>
-                        {{ form.organization }}
-                        {% if form.organization.errors %}<ul class="errorlist">{% for e in form.organization.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.subdivision.id_for_label }}">Подразделение</label>
-                        {{ form.subdivision }}
-                        {% if form.subdivision.errors %}<ul class="errorlist">{% for e in form.subdivision.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.department.id_for_label }}">Отдел</label>
-                        {{ form.department }}
-                        {% if form.department.errors %}<ul class="errorlist">{% for e in form.department.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.position.id_for_label }}">Должность</label>
-                        {{ form.position }}
-                        {% if form.position.errors %}<ul class="errorlist">{% for e in form.position.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                </div>
-            </div>
+        <!-- Кнопки снизу — всегда под рукой -->
+        <div class="ef-actions">
+            <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
+            <a href="{% if object %}{% url 'directory:employees:employee_profile' object.pk %}{% else %}{% url 'directory:employees:employee_list' %}{% endif %}" class="btn btn-sm btn-secondary">← Назад</a>
+            {% if object %}
+            <a href="{% url 'directory:employees:employee_delete' object.pk %}" class="btn btn-sm btn-outline-danger ms-auto">🚫 Уволить</a>
+            {% endif %}
         </div>
-
-        <!-- 3. Дополнительные сведения -->
-        <div class="ef-card">
-            <div class="ef-card-header">📊 Дополнительные сведения</div>
-            <div class="ef-card-body">
-                <div class="ef-grid-2">
-                    <div class="ef-field">
-                        <label for="{{ form.work_schedule.id_for_label }}">График работы</label>
-                        {{ form.work_schedule }}
-                        {% if form.work_schedule.errors %}<ul class="errorlist">{% for e in form.work_schedule.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.education_level.id_for_label }}">Образование</label>
-                        {{ form.education_level }}
-                        {% if form.education_level.errors %}<ul class="errorlist">{% for e in form.education_level.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                </div>
-                <div class="ef-field">
-                    <label for="{{ form.prior_qualification.id_for_label }}">Имеющаяся квалификация</label>
-                    {{ form.prior_qualification }}
-                    {% if form.prior_qualification.errors %}<ul class="errorlist">{% for e in form.prior_qualification.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                </div>
-                <div class="ef-checkbox">
-                    {{ form.is_contractor }}
-                    <label for="{{ form.is_contractor.id_for_label }}">Подрядчик (сторонняя организация)</label>
-                </div>
-            </div>
-        </div>
-
-        <!-- 4. Размеры -->
-        <div class="ef-card">
-            <div class="ef-card-header">👕 Размеры для СИЗ</div>
-            <div class="ef-card-body">
-                <div class="ef-grid-3">
-                    <div class="ef-field">
-                        <label for="{{ form.height.id_for_label }}">Рост</label>
-                        {{ form.height }}
-                        {% if form.height.errors %}<ul class="errorlist">{% for e in form.height.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.clothing_size.id_for_label }}">Размер одежды</label>
-                        {{ form.clothing_size }}
-                        {% if form.clothing_size.errors %}<ul class="errorlist">{% for e in form.clothing_size.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                    <div class="ef-field">
-                        <label for="{{ form.shoe_size.id_for_label }}">Размер обуви</label>
-                        {{ form.shoe_size }}
-                        {% if form.shoe_size.errors %}<ul class="errorlist">{% for e in form.shoe_size.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Кнопки снизу -->
-        <div class="ef-card">
-            <div class="ef-card-body" style="padding:10px 18px;">
-                <div class="ef-actions">
-                    <button type="submit" class="btn btn-sm btn-primary">💾 Сохранить</button>
-                    <a href="{% if object %}{% url 'directory:employees:employee_profile' object.pk %}{% else %}{% url 'directory:employees:employee_list' %}{% endif %}"
-                       class="btn btn-sm btn-secondary">← Назад</a>
-                </div>
-            </div>
-        </div>
-
     </form>
 </div>
 {% endblock %}

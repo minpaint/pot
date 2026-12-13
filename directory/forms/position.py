@@ -53,6 +53,7 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
                 forward=['organization', 'subdivision', 'department'],
                 attrs={'data-placeholder': '⚙️ Выберите оборудование...'}
             ),
+            'responsibility_types': forms.CheckboxSelectMultiple,
             'contract_work_name': forms.Textarea(attrs={'rows': 2}),
             'safety_instructions_numbers': forms.TextInput(),
             'company_vehicle_instructions': forms.TextInput(),
@@ -64,6 +65,10 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
         from deadline_control.models import HarmfulFactor
         from directory.signals import get_harmful_factors_for_position
         self.fields['harmful_factors'].queryset = HarmfulFactor.objects.order_by('short_name')
+        # Виды ответственности: активные и уже назначенные должности
+        responsibility = self.fields['responsibility_types']
+        current = self.instance.responsibility_types.all() if self.instance.pk else responsibility.queryset.none()
+        responsibility.queryset = (responsibility.queryset.filter(is_active=True) | current).distinct().order_by('order', 'name')
         if self.instance.pk:
             self.initial['harmful_factors'] = list(
                 get_harmful_factors_for_position(self.instance).values_list('pk', flat=True)

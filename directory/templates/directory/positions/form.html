@@ -272,6 +272,8 @@
 .pf-factor:hover { background: #f0f7ff; }
 .pf-factor input { width: 16px; height: 16px; flex-shrink: 0; margin: 0; }
 .pf-height { padding: 6px 0 0; }
+.pf-resp { align-items: flex-start; line-height: 1.35; padding: 5px 6px; }
+.pf-resp input { margin-top: 2px; }
 /* ── Окно норм СИЗ ── */
 .pf-modal { position: fixed; inset: 0; z-index: 1060; background: rgba(44,62,80,0.45); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow-y: auto; }
 .pf-modal[hidden] { display: none; }
@@ -470,8 +472,13 @@
 
                 <div class="pf-card">
                     <div class="pf-card-header">📋 Виды ответственности</div>
-                    <div class="pf-card-body">
-                        {% include 'directory/positions/_pf_field.html' with field=form.responsibility_types label="Виды ответственности" %}
+                    <div class="pf-card-body pf-checks">
+                        {% for checkbox in form.responsibility_types %}
+                        <label class="pf-factor pf-resp">{{ checkbox.tag }} <span>{{ checkbox.choice_label }}</span></label>
+                        {% empty %}
+                        <div class="pf-empty">Виды ответственности не заведены.</div>
+                        {% endfor %}
+                        {% if form.responsibility_types.errors %}<ul class="errorlist">{% for e in form.responsibility_types.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
                     </div>
                 </div>
 

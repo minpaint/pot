@@ -81,18 +81,13 @@ def index(request):
 
     f = {
         'q': request.GET.get('q', '').strip(),
-        'org': request.GET.get('org', ''),
-        'template': request.GET.get('template', ''),
+        'counterparty': request.GET.get('counterparty', '').strip(),
         'status': request.GET.get('status', ''),
         'period_from': parse_date(request.GET.get('period_from')),
         'period_to': parse_date(request.GET.get('period_to')),
         'acts': request.GET.get('acts', ''),
     }
-    if f['org'] and organizations.filter(pk=f['org']).exists():
-        contracts = contracts.filter(organization_id=f['org'])
-    else:
-        f['org'] = ''
-    # Счётчики считаются по выбранной организации, без остальных фильтров
+    # Счётчики — по всем договорам пользователя, без фильтров
     totals = {key: filter_by_state(contracts, key, today).count() for key in ('overdue', 'upcoming', 'active', 'draft')}
 
     if f['q']:
@@ -100,8 +95,8 @@ def index(request):
             Q(contractor_name__icontains=f['q']) | Q(number__icontains=f['q'])
             | Q(personal_id__icontains=f['q']) | Q(phone__icontains=f['q'])
         )
-    if f['template'].isdigit():
-        contracts = contracts.filter(contract_template_id=f['template'])
+    if f['counterparty']:
+        contracts = contracts.filter(contract_template__counterparty=f['counterparty'])
     contracts = filter_by_state(contracts, f['status'], today)
     # Пересечение периода работ с указанным интервалом
     if f['period_from']:
@@ -116,14 +111,14 @@ def index(request):
     page = Paginator(contracts, 50).get_page(request.GET.get('page'))
     params = request.GET.copy()
     params.pop('page', None)
-    has_filters = any(value for key, value in f.items() if key != 'org')
+    has_filters = any(f.values())
     return render(request, 'alfa_contracts/index.html', {
         'page': page, 'contracts': page.object_list, 'totals': totals, 'f': f,
-        'organizations': organizations, 'templates': ContractTemplate.objects.filter(
+        'organizations': organizations, 'counterparties': ContractTemplate.objects.filter(
             organization__in=organizations, kind=ContractTemplate.KIND_CONTRACT,
-        ).select_related('organization').order_by('name'),
+        ).exclude(counterparty='').order_by('counterparty').values_list('counterparty', flat=True).distinct(),
         'state_filters': STATE_FILTERS, 'querystring': params.urlencode(),
-        'org_param': f'org={f["org"]}&' if f['org'] else '', 'has_filters': has_filters,
+        'has_filters': has_filters,
         'show_organization': len(organizations) > 1,
     })
 

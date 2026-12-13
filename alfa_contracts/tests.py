@@ -50,7 +50,10 @@ class GpdContractsTests(TestCase):
         shutil.rmtree(MEDIA, ignore_errors=True)
 
     def add_template(self, org, name, kind='contract', second='', data=CONTRACT_DOCX):
-        template = ContractTemplate(organization=org, kind=kind, name=name, second_rate_label=second)
+        template = ContractTemplate(
+            organization=org, kind=kind, name=name, second_rate_label=second,
+            counterparty=name if kind == 'contract' else '',
+        )
         template.file.save(f'{name}.docx', ContentFile(data), save=True)
         return template
 
@@ -124,7 +127,16 @@ class GpdContractsTests(TestCase):
             return [c.contractor_name for c in self.client.get(url, params).context['contracts']]
 
         self.assertEqual(names({'status': 'active'}), ['Петров Активный'])
-        self.assertEqual(names({'template': self.wb.pk}), ['Иванов Тестовый'])
+        self.assertEqual(names({'counterparty': 'WB'}), ['Иванов Тестовый'])
+        # у контрагента может быть несколько образцов — фильтр объединяет их
+        wb2 = self.add_template(self.org, 'WB-2', second='WB комплектация')
+        ContractTemplate.objects.filter(pk=wb2.pk).update(counterparty='WB')
+        Contract.objects.filter(number='ОЗ-1').update(contract_template=wb2)
+        self.assertEqual(len(names({'counterparty': 'WB'})), 2)
+        response = self.client.get(url)
+        self.assertEqual(list(response.context['counterparties']), ['WB', 'ОЗОН'])
+        self.assertNotContains(response, 'name="org"')
+        Contract.objects.filter(number='ОЗ-1').update(contract_template=self.ozon)
         self.assertEqual(names({'q': 'ОЗ-1'}), ['Петров Активный'])
         self.assertEqual(names({'acts': 'with'}), [])
         self.assertEqual(len(names({'acts': 'without'})), 2)

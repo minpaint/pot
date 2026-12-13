@@ -212,7 +212,7 @@ class ContractTemplateForm(forms.ModelForm):
 
     class Meta:
         model = ContractTemplate
-        fields = ['kind', 'name', 'file', 'second_rate_label', 'is_active']
+        fields = ['kind', 'name', 'counterparty', 'file', 'second_rate_label', 'is_active']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -244,6 +244,9 @@ class ContractTemplateForm(forms.ModelForm):
             upload.seek(0)
         if kind == ContractTemplate.KIND_ACT:
             data['second_rate_label'] = ''
+            data['counterparty'] = ''
+        elif not data.get('counterparty'):
+            data['counterparty'] = data.get('name', '')
         return data
 
 

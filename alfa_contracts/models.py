@@ -64,6 +64,10 @@ class ContractTemplate(models.Model):
     )
     kind = models.CharField('Вид документа', max_length=20, choices=KIND_CHOICES, default=KIND_CONTRACT)
     name = models.CharField('Название', max_length=100, help_text='Например: WB, ОЗОН, Склад Орша')
+    counterparty = models.CharField(
+        'Контрагент', max_length=100, blank=True,
+        help_text='Для кого выполняются работы: WB, ОЗОН и т.п. По нему фильтруется реестр договоров.',
+    )
     file = models.FileField(
         'Файл Word', upload_to='gpd_templates/%Y/',
         validators=[FileExtensionValidator(['docx'])],

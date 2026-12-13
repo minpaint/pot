@@ -37,11 +37,12 @@
                     <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_create' %}?org={{ organization.pk }}&kind=act">➕ Образец акта</a>
                 </div>
                 <table class="gpd-table">
-                    <thead><tr><th>Название</th><th>Документ</th><th>Вторая ставка</th><th>Договоров</th><th>Состояние</th><th></th></tr></thead>
+                    <thead><tr><th>Название</th><th>Контрагент</th><th>Документ</th><th>Вторая ставка</th><th>Договоров</th><th>Состояние</th><th></th></tr></thead>
                     <tbody>
                     {% for t in templates %}
                     <tr>
                         <td data-label="Название">{{ t.name }}</td>
+                        <td data-label="Контрагент">{{ t.counterparty|default:'—' }}</td>
                         <td data-label="Документ">{{ t.get_kind_display }}</td>
                         <td data-label="Вторая ставка">{{ t.second_rate_label|default:'—' }}</td>
                         <td data-label="Договоров">{% if t.kind == 'contract' %}{{ t.used }}{% else %}—{% endif %}</td>
@@ -51,7 +52,7 @@
                             <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_edit' t.pk %}">✏️ Изменить</a>
                         </div></td>
                     </tr>
-                    {% empty %}<tr><td colspan="6" class="text-muted">Образцов пока нет — загрузите файл Word с полями из списка ниже.</td></tr>{% endfor %}
+                    {% empty %}<tr><td colspan="7" class="text-muted">Образцов пока нет — загрузите файл Word с полями из списка ниже.</td></tr>{% endfor %}
                     </tbody>
                 </table>
                 <div class="gpd-help mt-2">Для акта используется последний обновлённый образец со статусом «используется».</div>

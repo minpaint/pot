@@ -578,7 +578,10 @@ class GpdContractsTests(TestCase):
         act_form = self.client.get(reverse('gpd:act_create', args=[contract.pk])).context['form']
         self.assertEqual(act_form.initial['description'], 'комплектация, сортировка товаров')
         # вкладка «Подрядчики» показывает должность и вид работ
-        self.assertContains(self.client.get(reverse('gpd:contractors')), '🔨 комплектация, сортировка товаров')
+        self.assertContains(
+            self.client.get(reverse('gpd:contractors')),
+            'data-tip="🔨 Вид работ по договору подряда: комплектация, сортировка товаров"',
+        )
 
     def test_save_contractor_with_chosen_position(self):
         loader = Position.objects.create(organization=self.org, position_name='Грузчик', contract_work_name='погрузка')

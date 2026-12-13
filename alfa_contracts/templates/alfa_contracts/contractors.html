@@ -57,13 +57,13 @@
                         {% else %}
                         <span class="gpd-badge gpd-badge-active gpd-tip" data-tip="Все реквизиты для договора заполнены: идентификационный номер, расчётный счёт, адрес, телефон" tabindex="0">✅ реквизиты</span>
                         {% endif %}
-                        {% if show_organization %}· {{ p.organization.short_name_ru }}{% endif %}
                     </div>
                 </td>
                 <td data-label="Должность">
-                    {% if p.position %}<div class="gpd-position-name">{{ p.position.position_name }}</div>
-                    {% if p.position.contract_work_name %}<div class="gpd-sub gpd-work-name" title="{{ p.position.contract_work_name }}">🔨 {{ p.position.contract_work_name|truncatechars:60 }}</div>
-                    {% else %}<a class="gpd-badge gpd-badge-upcoming" href="{% url 'directory:positions:position_update' p.position.pk %}" title="Заполните «Наименование работы по договору подряда» в должности">⚠️ нет вида работ</a>{% endif %}
+                    {% if p.position %}
+                    {% if p.position.contract_work_name %}<span class="gpd-position-name gpd-tip" tabindex="0" data-tip="🔨 Вид работ по договору подряда: {{ p.position.contract_work_name }}">{{ p.position.position_name }}</span>
+                    {% else %}<span class="gpd-position-name">{{ p.position.position_name }}</span>
+                    <a class="gpd-badge gpd-badge-upcoming gpd-tip" href="{% url 'directory:positions:position_update' p.position.pk %}" data-tip="В должности не заполнено «Наименование работы по договору подряда». Нажмите, чтобы заполнить.">⚠️ вид работ</a>{% endif %}
                     {% else %}—{% endif %}
                 </td>
                 <td data-label="Текущий договор">

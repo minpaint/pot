@@ -230,15 +230,22 @@
 .pf-grid-2, .pf-grid-4 { align-items: end; }
 .pf-field input[type="text"], .pf-field input[type="number"], .pf-field select { height: 34px; }
 .pf-field label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Select2 с несколькими значениями — в одну строку, как обычное поле */
-.pf-card .select2-container--default .select2-selection--multiple { min-height: 34px; padding: 0 6px; display: flex; align-items: center; }
-.pf-card .select2-container--default .select2-selection--multiple .select2-selection__rendered {
-    display: flex !important; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 0; padding: 0; width: 100%;
+/* Select2 4.1 с несколькими значениями (документы, оборудование): выбранное плашками,
+   поле поиска с подсказкой — слева и занимает остаток строки */
+.pf-card .select2-container--default .select2-selection--multiple {
+    min-height: 34px; padding: 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px;
 }
+.pf-card .select2-container--default .select2-selection--multiple .select2-selection__rendered {
+    display: inline-flex !important; flex-wrap: wrap; align-items: center; gap: 2px 4px;
+    margin: 0; padding: 0; width: auto; flex: 0 1 auto;
+}
+.pf-card .select2-container--default .select2-selection--multiple .select2-selection__rendered:empty { display: none !important; }
 .pf-card .select2-container--default .select2-selection--multiple .select2-selection__choice { margin: 3px 0; }
-.pf-card .select2-container--default .select2-selection--multiple .select2-search--inline { flex: 1; min-width: 140px; }
+.pf-card .select2-container--default .select2-selection--multiple .select2-search--inline { flex: 1 1 140px; min-width: 140px; }
 .pf-card .select2-container--default .select2-selection--multiple .select2-search--inline .select2-search__field {
-    width: 100% !important; height: 30px; margin: 0; padding: 0 2px; line-height: 30px; white-space: nowrap;
+    width: 100% !important; height: 30px; margin: 0; padding: 0 2px; line-height: 30px;
+    text-align: left; resize: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    font-family: inherit;
 }
 @media (max-width: 1199px) {
     .pf-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

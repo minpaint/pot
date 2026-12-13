@@ -6,6 +6,16 @@
 .gpd-header { background: linear-gradient(135deg,#2c3e50,#3498db); border-radius: 10px 10px 0 0; color: white; padding: 14px 20px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .gpd-position-name { font-weight:500; color:#2c3e50; }
 .gpd-work-name { max-width:260px; }
+.gpd-template-form .gpd-block-body.gpd-grid-4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0 14px; align-items:start; }
+.gpd-template-form .gpd-field { margin-bottom:12px; }
+.gpd-template-form .gpd-help { font-size:.76rem; }
+.gpd-span-3 { grid-column:span 3; }
+.gpd-template-form .gpd-span-2 { grid-column:span 2; }
+.gpd-template-form .gpd-span-4 { grid-column:1 / -1; }
+.gpd-file-current { font-size:.8rem; color:#6c757d; margin:-6px 0 8px; }
+.gpd-template-foot { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:4px 2px; }
+.gpd-switch { display:inline-flex; align-items:center; gap:8px; margin:0; font-weight:600; color:#2c3e50; cursor:pointer; }
+.gpd-switch input { width:18px; height:18px; margin:0; }
 .gpd-span-all { grid-column:1 / -1; }
 .gpd-position-info { align-self:end; padding:8px 12px; margin-bottom:12px; background:#e3eef8; color:#1a5276; border-radius:6px; font-size:.86rem; }
 .gpd-table td.td-acts .gpd-actions { flex-wrap: nowrap; }
@@ -138,6 +148,8 @@ a.gpd-tip { cursor:pointer; }
     .gpd-topbar input, .gpd-topbar select { width:100%; box-sizing:border-box; }
     .gpd-filter-actions .btn { flex:1; }
     .gpd-table td.td-acts .gpd-actions { flex-wrap: wrap; }
+    .gpd-template-form .gpd-block-body.gpd-grid-4 { grid-template-columns:1fr; }
+    .gpd-template-form .gpd-span-2, .gpd-template-form .gpd-span-4, .gpd-span-3 { grid-column:auto; }
     .gpd-tab-btn { flex:1; text-align:center; padding:8px 10px; }
     .gpd-medical { min-width:0; width:100%; }
     .gpd-medical-input { flex-wrap:wrap; }

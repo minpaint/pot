@@ -374,7 +374,7 @@ class ContractTemplateForm(forms.ModelForm):
         model = ContractTemplate
         fields = [
             'kind', 'name', 'counterparty', 'file', 'second_rate_label',
-            'default_net', 'default_net_wb', 'is_active',
+            'default_net', 'default_net_wb', 'for_contract', 'is_active',
         ]
 
     def __init__(self, *args, **kwargs):
@@ -384,6 +384,13 @@ class ContractTemplateForm(forms.ModelForm):
         self.fields['kind'].widget.attrs['class'] = 'form-select'
         self.fields['is_active'].widget.attrs['class'] = 'form-check-input'
         self.fields['file'].widget.attrs['accept'] = '.docx'
+        for_contract = self.fields['for_contract']
+        for_contract.widget.attrs['class'] = 'form-select'
+        for_contract.empty_label = '⭐ Эталонный — для всех договоров без своего акта'
+        for_contract.queryset = ContractTemplate.objects.filter(
+            organization_id=self.instance.organization_id, kind=ContractTemplate.KIND_CONTRACT,
+        ).order_by('name')
+        for_contract.label_from_instance = lambda t: f'📄 {t.name}' + ('' if t.is_active else ' (отключён)')
         if self.instance.pk:
             # вид документа не меняется: договоры уже ссылаются на образец
             self.fields['kind'].disabled = True
@@ -409,6 +416,8 @@ class ContractTemplateForm(forms.ModelForm):
             data['second_rate_label'] = ''
             data['counterparty'] = ''
             data['default_net'] = None
+        else:
+            data['for_contract'] = None
         if not data.get('second_rate_label'):
             data['default_net_wb'] = None
         elif not data.get('counterparty'):

@@ -622,3 +622,32 @@ class GpdContractsTests(TestCase):
         self.client.force_login(self.alfa)
         response = self.client.get(reverse('gpd:edit', args=[self.contract.pk]))
         self.assertContains(response, f'value="{self.contract.start_date:%Y-%m-%d}"')
+
+    def test_act_template_for_contract_kind_and_reference(self):
+        from .views import act_template
+        # эталонный акт — для всех договоров
+        self.assertEqual(act_template(self.org, self.wb), self.act_template)
+        self.assertEqual(act_template(self.org, self.ozon), self.act_template)
+        # свой акт для WB: WB — по нему, ОЗОН — по эталонному
+        wb_act = self.add_template(self.org, 'Акт WB', kind='act', data=ACT_DOCX)
+        wb_act.for_contract = self.wb
+        wb_act.save()
+        self.assertEqual(act_template(self.org, self.wb), wb_act)
+        self.assertEqual(act_template(self.org, self.ozon), self.act_template)
+        # привязку задают в форме образца; у образца договора она сбрасывается
+        self.client.force_login(self.alfa)
+        url = reverse('gpd:template_edit', args=[self.act_template.pk])
+        page = self.client.get(url)
+        self.assertContains(page, '⭐ Эталонный')
+        self.assertContains(page, '🔗 К какому договору')
+        self.client.post(url, {'name': 'Акт', 'for_contract': self.ozon.pk, 'is_active': 'on'})
+        self.act_template.refresh_from_db()
+        self.assertEqual(self.act_template.for_contract, self.ozon)
+        self.client.post(reverse('gpd:template_edit', args=[self.wb.pk]), {
+            'name': 'WB', 'counterparty': 'WB', 'second_rate_label': 'WB комплектация',
+            'for_contract': self.ozon.pk, 'is_active': 'on',
+        })
+        self.wb.refresh_from_db()
+        self.assertIsNone(self.wb.for_contract)
+        settings_page = self.client.get(reverse('gpd:settings'))
+        self.assertContains(settings_page, '🔗 к договору «ОЗОН»')

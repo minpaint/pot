@@ -97,7 +97,7 @@
                     {% for t in templates %}
                     <tr>
                         <td data-label="Название">{{ t.name }}</td>
-                        <td data-label="Контрагент">{{ t.counterparty|default:'—' }}</td>
+                        <td data-label="Контрагент">{% if t.kind == 'act' %}{% if t.for_contract %}🔗 к договору «{{ t.for_contract.name }}»{% else %}<span class="gpd-badge gpd-badge-active">⭐ эталонный</span>{% endif %}{% else %}{{ t.counterparty|default:'—' }}{% endif %}</td>
                         <td data-label="Документ">{{ t.get_kind_display }}</td>
                         <td data-label="Вторая ставка">{{ t.second_rate_label|default:'—' }}</td>
                         <td data-label="К выплате">{% if t.default_net is not None %}{{ t.default_net }}{% if t.default_net_wb is not None %} / {{ t.default_net_wb }}{% endif %} BYN{% else %}—{% endif %}</td>
@@ -111,7 +111,7 @@
                     {% empty %}<tr><td colspan="8" class="text-muted">Образцов пока нет — загрузите файл Word с полями из списка ниже.</td></tr>{% endfor %}
                     </tbody>
                 </table>
-                <div class="gpd-help mt-2">Для акта используется последний обновлённый образец со статусом «используется».</div>
+                <div class="gpd-help mt-2">Акт оформляется по образцу, привязанному к виду договора; если такого нет — по ⭐ эталонному.</div>
             </div>
         </div>
 

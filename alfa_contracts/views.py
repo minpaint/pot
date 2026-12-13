@@ -185,15 +185,23 @@ def missing_setup(organization):
     missing = []
     if not CustomerProfile.objects.filter(organization=organization).exists():
         missing.append('реквизиты заказчика')
-    if not act_template(organization):
+    if not ContractTemplate.objects.filter(
+        organization=organization, kind=ContractTemplate.KIND_ACT, is_active=True,
+    ).exists():
         missing.append('образец акта')
     return missing
 
 
-def act_template(organization):
-    return ContractTemplate.objects.filter(
+def act_template(organization, contract_template=None):
+    """Образец акта: привязанный к виду договора, иначе эталонный (без привязки) организации."""
+    acts = ContractTemplate.objects.filter(
         organization=organization, kind=ContractTemplate.KIND_ACT, is_active=True,
-    ).order_by('-updated_at').first()
+    ).order_by('-updated_at')
+    if contract_template:
+        own = acts.filter(for_contract=contract_template).first()
+        if own:
+            return own
+    return acts.filter(for_contract=None).first()
 
 
 @gpd_access
@@ -252,7 +260,7 @@ def act_document(request, pk):
     act = get_object_or_404(
         Act.objects.select_related('contract__organization').filter(contract__in=user_contracts(request)), pk=pk,
     )
-    template = act_template(act.contract.organization)
+    template = act_template(act.contract.organization, act.contract.contract_template)
     problem = setup_problem(request, act.contract, template)
     if problem:
         return problem
@@ -288,7 +296,9 @@ def settings_view(request):
         'form': form, 'organization': organization, 'organizations': organizations,
         'show_organization': len(organizations) > 1, 'profile_saved': bool(profile.pk),
         'active_tab': 'templates',
-        'templates': ContractTemplate.objects.filter(organization=organization).annotate(used=Count('contracts')),
+        'templates': ContractTemplate.objects.filter(organization=organization).select_related(
+            'for_contract',
+        ).annotate(used=Count('contracts')),
         'variable_groups': [
             ('Заказчик (из реквизитов выше) — в договорах и актах', documents.CUSTOMER_VARIABLES),
             ('Договор', documents.CONTRACT_VARIABLES),

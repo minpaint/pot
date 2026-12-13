@@ -1,19 +1,74 @@
 {% extends 'alfa_contracts/layout.html' %}
 {% block gpd_content %}
-<section class="gpd-panel">
-    <header class="gpd-header"><h1>📄 {% if template.pk %}Образец «{{ template.name }}»{% else %}Новый образец{% endif %} · {{ organization.short_name_ru }}</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:settings' %}?org={{ organization.pk }}">Назад</a></header>
+<section class="gpd-panel gpd-panel-narrow gpd-template-form">
+    <header class="gpd-header">
+        <h1>{% if form.instance.kind == 'act' %}📑{% else %}📄{% endif %} {% if template.pk %}Образец «{{ template.name }}»{% else %}Новый образец{% endif %} · {{ organization.short_name_ru }}</h1>
+        <a class="btn btn-outline-light btn-sm" href="{% url 'gpd:settings' %}?org={{ organization.pk }}">← Образцы</a>
+    </header>
     <div class="gpd-body">
         {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-        <form method="post" enctype="multipart/form-data">
+        <form method="post" enctype="multipart/form-data" id="template-form">
             {% csrf_token %}
-            <div class="gpd-form">
-                {% for field in form %}{% if field.name != 'is_active' %}{% include 'alfa_contracts/_field.html' %}{% endif %}{% endfor %}
+
+            <div class="gpd-block">
+                <h2 class="gpd-block-title">📄 Образец</h2>
+                <div class="gpd-block-body gpd-grid-4">
+                    <div>{% include 'alfa_contracts/_field.html' with field=form.kind %}</div>
+                    <div class="gpd-span-3">{% include 'alfa_contracts/_field.html' with field=form.name %}</div>
+                    <div class="gpd-span-4 gpd-file-field">
+                        {% include 'alfa_contracts/_field.html' with field=form.file %}
+                        {% if template.pk %}<div class="gpd-file-current">📎 Сейчас: <a href="{% url 'gpd:template_file' template.pk %}">{{ template.name }}.docx — скачать</a> · новый файл повлияет и на уже заключённые договоры при следующей выгрузке</div>{% endif %}
+                    </div>
+                </div>
             </div>
-            <div class="form-check mt-3">{{ form.is_active }} <label class="form-check-label" for="{{ form.is_active.id_for_label }}">{{ form.is_active.label }} — отключённый образец нельзя выбрать в новых договорах</label></div>
-            {% if template.pk %}<p class="gpd-help mt-2">Текущий файл: <a href="{% url 'gpd:template_file' template.pk %}">📥 скачать</a>. Новый файл повлияет и на уже заключённые договоры при следующей выгрузке.</p>{% endif %}
-            <p class="gpd-help">Список полей, которые можно использовать в файле, — на странице <a href="{% url 'gpd:settings' %}?org={{ organization.pk }}">настроек</a>.</p>
-            <div class="gpd-actions mt-3"><button class="btn btn-primary" type="submit">Сохранить</button><a class="btn btn-outline-secondary" href="{% url 'gpd:settings' %}?org={{ organization.pk }}">Отмена</a></div>
+
+            <div class="gpd-block js-kind-contract">
+                <h2 class="gpd-block-title">💰 Контрагент и ставки</h2>
+                <div class="gpd-block-body gpd-grid-4">
+                    <div class="gpd-span-2">{% include 'alfa_contracts/_field.html' with field=form.counterparty %}</div>
+                    <div class="gpd-span-2">{% include 'alfa_contracts/_field.html' with field=form.default_net %}</div>
+                    <div class="gpd-span-2">{% include 'alfa_contracts/_field.html' with field=form.second_rate_label %}</div>
+                    <div class="gpd-span-2 js-second-rate">{% include 'alfa_contracts/_field.html' with field=form.default_net_wb %}</div>
+                </div>
+            </div>
+
+            <div class="gpd-block js-kind-act">
+                <h2 class="gpd-block-title">🔗 К какому договору</h2>
+                <div class="gpd-block-body">
+                    {% include 'alfa_contracts/_field.html' with field=form.for_contract %}
+                    <div class="gpd-help">Акт по договору берётся из образца, привязанного к его виду (WB, ОЗОН…), а если такого нет — из эталонного.</div>
+                </div>
+            </div>
+
+            <div class="gpd-template-foot">
+                <label class="gpd-switch">{{ form.is_active }} <span>✅ Используется</span></label>
+                <span class="gpd-help">Отключённый образец нельзя выбрать в новых договорах. Поля для файла — в разделе «🧩 Поля для образцов».</span>
+            </div>
+            <div class="gpd-actions mt-3">
+                <button class="btn btn-primary" type="submit">💾 Сохранить</button>
+                <a class="btn btn-outline-secondary" href="{% url 'gpd:settings' %}?org={{ organization.pk }}">Отмена</a>
+            </div>
         </form>
     </div>
 </section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Для договора — контрагент и ставки, для акта — привязка к договору
+(function () {
+    const form = document.getElementById('template-form');
+    const kind = form.elements.kind;
+    const secondRate = form.elements.second_rate_label;
+    const sync = () => {
+        const isAct = kind.value === 'act';
+        form.querySelectorAll('.js-kind-contract').forEach(el => { el.hidden = isAct; });
+        form.querySelectorAll('.js-kind-act').forEach(el => { el.hidden = !isAct; });
+        form.querySelector('.js-second-rate').hidden = !secondRate.value.trim();
+    };
+    kind.addEventListener('change', sync);
+    secondRate.addEventListener('input', sync);
+    sync();
+})();
+</script>
 {% endblock %}

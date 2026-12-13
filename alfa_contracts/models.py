@@ -93,6 +93,11 @@ class ContractTemplate(models.Model):
         'Вторая ставка: к выплате по умолчанию, BYN', max_digits=12, decimal_places=2, null=True, blank=True,
         validators=[MinValueValidator(0)],
     )
+    for_contract = models.ForeignKey(
+        'self', verbose_name='Для договора', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='act_templates', limit_choices_to={'kind': 'contract'},
+        help_text='Только для акта. Пусто — эталонный акт: им оформляются договоры без своего акта.',
+    )
     is_active = models.BooleanField('Используется', default=True)
     updated_at = models.DateTimeField(auto_now=True)
 

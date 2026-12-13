@@ -197,14 +197,40 @@ class ContractorForm(OrganizationChoiceMixin, forms.Form):
 
 
 class CustomerProfileForm(forms.ModelForm):
+    # Короткие подписи в одну строку; примеры — подсказкой внутри поля
+    LABELS = {
+        'name': 'Полное наименование',
+        'representative': 'Представитель (в лице кого?)',
+        'basis': 'Действует на основании (чего?)',
+        'signer_position': 'Должность подписанта',
+        'signature_name': 'Подпись (Фамилия И.О.)',
+        'city': 'Место составления',
+    }
+    PLACEHOLDERS = {
+        'name': 'Общество с ограниченной ответственностью «Ромашка»',
+        'address': '220000, г. Минск, ул. Примерная, д. 1',
+        'unp': '123456789',
+        'bank_account': 'BY00XXXX00000000000000000000',
+        'bank': 'ОАО «Банк» XXXXBY2X',
+        'representative': 'ведущего специалиста Иванова Ивана Ивановича',
+        'basis': 'доверенности №1/2026 от 01.01.2026 или Устава',
+        'signer_position': 'Ведущий специалист',
+        'signature_name': 'Иванов И.И.',
+        'city': 'г. Минск',
+    }
+
     class Meta:
         model = CustomerProfile
         exclude = ['organization']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        for field in self.fields.values():
+        for name, field in self.fields.items():
             field.widget.attrs['class'] = 'form-control'
+            field.widget.attrs['placeholder'] = self.PLACEHOLDERS.get(name, '')
+            field.widget.attrs['title'] = field.help_text or field.label
+            field.label = self.LABELS.get(name, field.label)
+            field.help_text = ''
 
 
 class ContractTemplateForm(forms.ModelForm):

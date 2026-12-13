@@ -35,6 +35,10 @@
 .gpd-pagination a, .gpd-pagination span { display:inline-flex; align-items:center; justify-content:center; min-width:36px; height:36px; padding:0 10px; border:1px solid #dee2e6; border-radius:6px; font-size:.85rem; text-decoration:none; color:#495057; background:#fff; }
 .gpd-pagination .current { background:#3498db; border-color:#3498db; color:#fff; font-weight:600; }
 .gpd-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
+.gpd-grid-4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; align-items:start; }
+.gpd-grid-4 .span-2 { grid-column:span 2; }
+.gpd-grid-4 .span-3 { grid-column:span 3; }
+.gpd-grid-4 .gpd-field label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .gpd-field label { display:block; font-size:.85rem; font-weight:600; margin-bottom:4px; }
 .gpd-block { border:1px solid #dee2e6; border-radius:10px; overflow:hidden; margin-bottom:16px; }
 .gpd-block-title { margin:0; padding:10px 16px; font-size:.95rem; font-weight:600; color:#2c3e50; background:#f8f9fa; border-bottom:1px solid #dee2e6; }
@@ -58,6 +62,8 @@
     .gpd-table td.td-acts { justify-content:flex-end; }
     .gpd-table td.td-acts::before { content:none; }
     .gpd-form { grid-template-columns:1fr; gap:10px; }
+    .gpd-grid-4 { grid-template-columns:1fr; gap:10px; }
+    .gpd-grid-4 .span-2, .gpd-grid-4 .span-3 { grid-column:auto; }
     .gpd-block-body { padding:12px; }
     .gpd-actions .btn { width:100%; }
 }

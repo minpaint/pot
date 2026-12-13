@@ -367,12 +367,12 @@
                     <div class="pf-card-header">👔 Основная информация</div>
                     <div class="pf-card-body">
                         <div class="pf-grid-4">
-                            {% include 'directory/positions/_pf_field.html' with field=form.position_name span=2 label="Название должности" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.position_name span=2 label="👔 Название должности" %}
                             {% include 'directory/positions/_pf_field.html' with field=form.organization span=2 label="🏢 Организация" %}
                             {% include 'directory/positions/_pf_field.html' with field=form.subdivision span=2 label="🏭 Подразделение" %}
                             {% include 'directory/positions/_pf_field.html' with field=form.department span=2 label="📂 Отдел" %}
                             {% include 'directory/positions/_pf_field.html' with field=form.electrical_safety_group label="⚡ Электробезопасность" %}
-                            {% include 'directory/positions/_pf_field.html' with field=form.internship_period_days label="Стажировка, дней" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.internship_period_days label="📅 Стажировка, дней" %}
                             <div class="pf-field pf-span-2">
                                 <label>🪜 Работа на высоте, группа</label>
                                 <div class="pf-checks-inline pf-height">
@@ -388,7 +388,7 @@
                 <div class="pf-card">
                     <div class="pf-card-header">📄 Инструкции по охране труда</div>
                     <div class="pf-card-body pf-grid-2">
-                        {% include 'directory/positions/_pf_field.html' with field=form.safety_instructions_numbers label="Номера инструкций по ОТ" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.safety_instructions_numbers label="📘 Номера инструкций по ОТ" %}
                         {% include 'directory/positions/_pf_field.html' with field=form.company_vehicle_instructions label="🚗 Инструкции для служебного авто" %}
                     </div>
                 </div>
@@ -396,8 +396,8 @@
                 <div class="pf-card">
                     <div class="pf-card-header">🔨 Договор подряда <span class="pf-card-hint">для подрядчиков с этой должностью</span></div>
                     <div class="pf-card-body pf-grid-4">
-                        {% include 'directory/positions/_pf_field.html' with field=form.contract_work_name span=2 label="Вид работ (наименование работы)" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.contract_safety_instructions span=2 label="Инструкции по ОТ для подрядчика" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.contract_work_name span=2 label="🔨 Вид работ (наименование работы)" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.contract_safety_instructions span=2 label="⚠️ Инструкции по ОТ для подрядчика" %}
                     </div>
                 </div>
 
@@ -414,8 +414,8 @@
                             <div id="siz-list"></div>
                             {% endif %}
                             <div class="pf-checks-inline pf-norm-flags">
-                                {% include 'directory/positions/_pf_check.html' with field=form.requires_siz label="Требуются СИЗ" %}
-                                {% include 'directory/positions/_pf_check.html' with field=form.siz_norms_overridden label="Свои нормы СИЗ" %}
+                                {% include 'directory/positions/_pf_check.html' with field=form.requires_siz label="🦺 Требуются СИЗ" %}
+                                {% include 'directory/positions/_pf_check.html' with field=form.siz_norms_overridden label="✍️ Свои нормы СИЗ" %}
                             </div>
                         </div>
                     </div>
@@ -449,7 +449,7 @@
                                 <div class="pf-hint mt-1">Изменения сохранятся кнопкой «💾 Сохранить».</div>
                             </div>
                             <div class="pf-checks-inline pf-norm-flags">
-                                {% include 'directory/positions/_pf_check.html' with field=form.medical_norms_overridden label="Свои нормы медосмотров" %}
+                                {% include 'directory/positions/_pf_check.html' with field=form.medical_norms_overridden label="✍️ Свои нормы медосмотров" %}
                             </div>
                         </div>
                     </div>
@@ -461,11 +461,11 @@
                 <div class="pf-card">
                     <div class="pf-card-header">✅ Роли в охране труда</div>
                     <div class="pf-card-body pf-checks">
-                        {% include 'directory/positions/_pf_check.html' with field=form.is_responsible_for_safety label="Ответственный за ОТ" %}
-                        {% include 'directory/positions/_pf_check.html' with field=form.conducts_introductory_briefing label="Проводит вводный инструктаж" %}
-                        {% include 'directory/positions/_pf_check.html' with field=form.can_be_internship_leader label="Руководитель стажировки" %}
-                        {% include 'directory/positions/_pf_check.html' with field=form.can_sign_orders label="Подписывает распоряжения" %}
-                        {% include 'directory/positions/_pf_check.html' with field=form.is_electrical_personnel label="Электротехнический персонал" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.is_responsible_for_safety label="🛡️ Ответственный за ОТ" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.conducts_introductory_briefing label="📢 Проводит вводный инструктаж" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.can_be_internship_leader label="🎓 Руководитель стажировки" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.can_sign_orders label="✒️ Подписывает распоряжения" %}
+                        {% include 'directory/positions/_pf_check.html' with field=form.is_electrical_personnel label="🔌 Электротехнический персонал" %}
                         {% include 'directory/positions/_pf_check.html' with field=form.drives_company_vehicle label="🚗 Управляет служебным автомобилем" %}
                     </div>
                 </div>

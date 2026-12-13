@@ -1,5 +1,10 @@
 """Документы по охране труда для подрядчика — те же генераторы, что в «Приёмах на работу»."""
 import logging
+import os
+import shutil
+import subprocess
+import tempfile
+from io import BytesIO
 
 from directory.models.document_template import DocumentTemplateType
 from directory.views.documents.selection import get_auto_selected_document_types
@@ -7,9 +12,10 @@ from directory.views.documents.selection import get_auto_selected_document_types
 logger = logging.getLogger(__name__)
 
 
-# Типы, для которых есть генератор (как в «Приёмах на работу»)
+# Типы, для которых есть генератор (как в «Приёмах на работу»).
+# Распоряжений о стажировке (all_orders) нет: подрядчик по договору подряда стажировку не проходит.
 GENERATED = {
-    'all_orders', 'knowledge_protocol', 'doc_familiarization', 'personal_ot_card',
+    'knowledge_protocol', 'doc_familiarization', 'personal_ot_card',
     'journal_example', 'siz_card', 'vvodny_journal_template',
 }
 
@@ -24,7 +30,34 @@ def ot_choices():
 
 
 def auto_selected(employee):
-    return set(get_auto_selected_document_types(employee))
+    return set(get_auto_selected_document_types(employee)) & GENERATED
+
+
+def to_pdf(files):
+    """Документы Word → один PDF для печати (каждый документ со своими полями и ориентацией)."""
+    from pypdf import PdfWriter
+
+    tmp = tempfile.mkdtemp(prefix='gpd_print_')
+    try:
+        sources = []
+        for index, (content, _) in enumerate(files):
+            path = os.path.join(tmp, f'{index:02d}.docx')
+            with open(path, 'wb') as file:
+                file.write(content)
+            sources.append(path)
+        subprocess.run(
+            ['soffice', '--headless', '--norestore', f'-env:UserInstallation=file://{tmp}/profile',
+             '--convert-to', 'pdf', '--outdir', tmp, *sources],
+            check=True, timeout=180, capture_output=True,
+        )
+        writer = PdfWriter()
+        for path in sources:
+            writer.append(path[:-5] + '.pdf')
+        buffer = BytesIO()
+        writer.write(buffer)
+        return buffer.getvalue()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def generate(employee, document_types, user):

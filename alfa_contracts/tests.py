@@ -527,6 +527,13 @@ class GpdContractsTests(TestCase):
             self.assertEqual(response['Content-Type'], 'application/zip')
             self.assertEqual(generate.call_args.args[1], ['personal_ot_card'])
             self.assertEqual(self.client.post(url, {}).status_code, 302)
+            with mock.patch('alfa_contracts.ot_documents.to_pdf', return_value=b'%PDF') as to_pdf:
+                response = self.client.post(url, {'docs': ['personal_ot_card'], 'print': '1'})
+            self.assertEqual((response['Content-Type'], response['Content-Disposition']), ('application/pdf', 'inline'))
+            to_pdf.assert_called_once()
+        # распоряжений о стажировке у подрядчика нет
+        from . import ot_documents
+        self.assertNotIn('all_orders', ot_documents.GENERATED)
         # в реестре у договора — Word, документы ОТ и «➕ акт»
         index = self.client.get(reverse('gpd:index'))
         self.assertContains(index, reverse('gpd:act_create', args=[self.contract.pk]))

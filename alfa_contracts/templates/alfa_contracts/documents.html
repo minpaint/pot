@@ -16,9 +16,10 @@
                 <div class="gpd-ot-item text-muted">Нет доступных документов.</div>
                 {% endfor %}
             </div>
-            <div class="gpd-help mt-2">Отмечены подходящие для подрядчика — те же документы, что при приёме на работу. Скачиваются архивом ZIP.</div>
+            <div class="gpd-help mt-2">Отмечены подходящие для подрядчика — те же документы, что при приёме на работу. «Печать» отправляет все выбранные одним файлом, без скачивания.</div>
             <div class="gpd-actions mt-3">
-                <button class="btn btn-success btn-sm" type="submit">📥 Скачать</button>
+                <button class="btn btn-primary btn-sm" type="button" id="print-docs">🖨️ Печать</button>
+                <button class="btn btn-outline-success btn-sm" type="submit">📥 Скачать ZIP</button>
                 <button class="btn btn-outline-secondary btn-sm" type="button" id="toggle-all">☑️ Все / снять</button>
             </div>
         </form>
@@ -28,6 +29,39 @@
 
 {% block extra_js %}
 <script>
+// Печать без скачивания: PDF из выбранных документов грузится в скрытое окно и сразу открывает диалог печати
+document.getElementById('print-docs').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    const form = document.getElementById('docs-form');
+    const label = button.textContent;
+    const data = new FormData(form);
+    if (!data.getAll('docs').length) { alert('Отметьте документы для печати.'); return; }
+    data.append('print', '1');
+    button.disabled = true;
+    button.textContent = '⏳ Подготовка…';
+    try {
+        const response = await fetch(form.action || location.href, { method: 'POST', body: data });
+        if (!(response.headers.get('Content-Type') || '').startsWith('application/pdf')) {
+            location.reload();  // сообщение об ошибке покажет страница
+            return;
+        }
+        const url = URL.createObjectURL(await response.blob());
+        const frame = document.createElement('iframe');
+        frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        frame.onload = () => {
+            try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+            catch (error) { window.open(url, '_blank'); }
+            setTimeout(() => { frame.remove(); URL.revokeObjectURL(url); }, 60000);
+        };
+        frame.src = url;
+        document.body.appendChild(frame);
+    } catch (error) {
+        alert('Не удалось подготовить документы к печати.');
+    } finally {
+        button.disabled = false;
+        button.textContent = label;
+    }
+});
 document.getElementById('toggle-all').addEventListener('click', () => {
     const boxes = document.querySelectorAll('#docs-form input[name=docs]');
     const allChecked = Array.from(boxes).every(box => box.checked);

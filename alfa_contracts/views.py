@@ -487,6 +487,13 @@ def contract_documents(request, pk):
             if not errors:
                 messages.error(request, 'Не выбрано ни одного документа.')
             return redirect('gpd:documents', pk=contract.pk)
+        if request.POST.get('print'):
+            # Печать без скачивания: один PDF, страница открывает его в скрытом окне
+            response = HttpResponse(ot_documents.to_pdf(files), content_type='application/pdf')
+            response['Content-Disposition'] = 'inline'
+            response['X-Frame-Options'] = 'SAMEORIGIN'
+            response['Cache-Control'] = 'private, no-store'
+            return response
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
             used = set()

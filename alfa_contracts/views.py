@@ -468,65 +468,44 @@ def contractor_medical(request, pk):
 
 @gpd_access
 def contract_documents(request, pk):
-    """Пакет документов по договору: договор, акты и документы по охране труда подрядчика."""
+    """Документы по охране труда для подрядчика по договору — как в «Приёмах на работу»."""
     contract = get_object_or_404(
-        user_contracts(request).select_related('contract_template', 'employee__position', 'organization'), pk=pk,
+        user_contracts(request).select_related('contract_template', 'employee__position'), pk=pk,
     )
-    acts = list(contract.acts.all())
     employee = contract.employee
-    ot_items = []
-    if employee:
-        selected = ot_documents.auto_selected(employee)
-        ot_items = [(code, name, code in selected) for code, name in ot_documents.ot_choices()]
+    if not employee:
+        messages.warning(request, 'Подрядчик не выбран из справочника сотрудников — документы по охране труда недоступны.')
+        return redirect('gpd:detail', pk=contract.pk)
 
     if request.method == 'POST':
-        chosen = set(request.POST.getlist('docs'))
-        problem = None
-        files, errors = [], []
-        customer = CustomerProfile.objects.filter(organization=contract.organization).first()
-        if 'contract' in chosen:
-            problem = setup_problem(request, contract, contract.contract_template)
-            if not problem:
-                files.append((documents.render(contract.contract_template, documents.contract_values(contract, customer)),
-                              f'Договор подряда {contract.number or "б-н"}.docx'))
-        act_ids = {int(value[4:]) for value in chosen if value.startswith('act-') and value[4:].isdigit()}
-        if act_ids:
-            template = act_template(contract.organization)
-            problem = problem or setup_problem(request, contract, template)
-            if not problem:
-                for act in acts:
-                    if act.pk in act_ids:
-                        files.append((documents.render(template, documents.act_values(act, customer)),
-                                      f'Акт {act.number or "б-н"} от {act.date:%d.%m.%Y}.docx'))
-        ot_codes = [value[3:] for value in chosen if value.startswith('ot-')]
-        if employee and ot_codes:
-            ot_files, errors = ot_documents.generate(employee, ot_codes, request.user)
-            files.extend(ot_files)
-        if not files:
-            if not problem:
-                messages.error(request, 'Не выбрано ни одного документа или их не удалось сформировать.')
-            return redirect('gpd:documents', pk=contract.pk)
+        allowed = {code for code, _ in ot_documents.ot_choices()}
+        codes = [code for code in request.POST.getlist('docs') if code in allowed]
+        files, errors = ot_documents.generate(employee, codes, request.user) if codes else ([], [])
         if errors:
-            # архив всё равно отдаём; о пропущенных документах сообщим на странице
             messages.warning(request, 'Не удалось сформировать: ' + ', '.join(errors))
+        if not files:
+            if not errors:
+                messages.error(request, 'Не выбрано ни одного документа.')
+            return redirect('gpd:documents', pk=contract.pk)
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
             used = set()
             for content, filename in files:
                 name, n = filename, 2
                 while name in used:
-                    stem, dot, ext = filename.rpartition('.')
+                    stem, _, ext = filename.rpartition('.')
                     name, n = f'{stem} ({n}).{ext}', n + 1
                 used.add(name)
                 archive.writestr(name, content)
         response = HttpResponse(buffer.getvalue(), content_type='application/zip')
         response['Content-Disposition'] = content_disposition_header(
-            True, f'Документы {contract.contractor_name}.zip',
+            True, f'Документы ОТ {employee.full_name_nominative}.zip',
         )
         response['Cache-Control'] = 'private, no-store'
         return response
 
+    selected = ot_documents.auto_selected(employee)
     return render(request, 'alfa_contracts/documents.html', {
-        'contract': contract, 'acts': acts, 'employee': employee, 'ot_items': ot_items,
-        'missing': missing_setup(contract.organization),
+        'contract': contract, 'employee': employee,
+        'ot_items': [(code, name, code in selected) for code, name in ot_documents.ot_choices()],
     })

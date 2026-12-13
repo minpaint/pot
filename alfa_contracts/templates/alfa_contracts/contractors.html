@@ -76,7 +76,7 @@
                 </td>
                 <td class="td-acts"><div class="gpd-actions justify-content-end">
                     <a class="btn btn-success btn-sm" href="{% url 'gpd:create' %}?employee={{ p.pk }}" title="Новый договор с этим подрядчиком">➕ Договор</a>
-                    {% if c %}<a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:documents' c.pk %}" title="Документы по текущему договору">📄 Документы</a>{% endif %}
+                    {% if c %}<a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:documents' c.pk %}" title="Документы по охране труда">🦺 Документы ОТ</a>{% endif %}
                     <a class="btn btn-outline-secondary btn-sm" href="{% url 'directory:employees:employee_update' p.pk %}" title="Изменить карточку и реквизиты">✏️</a>
                 </div></td>
             </tr>

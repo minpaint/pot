@@ -115,8 +115,8 @@
             </div>
         </div>
 
-        <div class="gpd-block">
-            <h2 class="gpd-block-title">🧩 Поля для образцов</h2>
+        <details class="gpd-block gpd-fold">
+            <summary class="gpd-block-title">🧩 Поля для образцов <span class="gpd-fold-hint">какие поля можно вставить в документ Word</span></summary>
             <div class="gpd-block-body">
                 <p class="gpd-help">Вставьте поле в документ Word в двойных фигурных скобках, например <span class="gpd-code">{% templatetag openvariable %} customer_name {% templatetag closevariable %}</span>. При выгрузке на его место подставится значение.</p>
                 {% for title, variables in variable_groups %}
@@ -126,7 +126,7 @@
                 </table>
                 {% endfor %}
             </div>
-        </div>
+        </details>
     </div>
 </section>
 {% endblock %}

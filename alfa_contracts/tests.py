@@ -507,27 +507,28 @@ class GpdContractsTests(TestCase):
         Employee.objects.filter(pk=person.pk).update(bank_account='BY', place_of_residence='г. Минск')
         self.assertContains(self.client.get(reverse('gpd:contractors')), 'Все реквизиты для договора заполнены')
 
-    def test_contract_documents_zip(self):
-        import zipfile
-        self.contract.acts.create(
-            number='5', date=date(2026, 1, 15), period_start=date(2026, 1, 2), period_end=date(2026, 1, 15),
-            description='Сортировка', amount='50.00', amount_words='пятьдесят', result='принято',
-        )
+    def test_contract_documents_only_ot(self):
+        from unittest import mock
         self.client.force_login(self.alfa)
         url = reverse('gpd:documents', args=[self.contract.pk])
-        response = self.client.get(url)
-        self.assertContains(response, 'Акт № 5')
-        self.assertContains(response, 'не связан со справочником')
-        act = self.contract.acts.get()
-        response = self.client.post(url, {'docs': ['contract', f'act-{act.pk}']})
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response['Content-Type'], 'application/zip')
-        names = zipfile.ZipFile(BytesIO(response.content)).namelist()
-        self.assertEqual(len(names), 2)
-        self.assertTrue(any(n.startswith('Договор подряда') for n in names))
-        self.assertTrue(any(n.startswith('Акт 5') for n in names))
-        self.assertEqual(self.client.post(url, {}).status_code, 302)
-        # подрядчик из справочника — появляется блок документов по охране труда
+        # подрядчик не из справочника — документов ОТ нет, возврат к договору
+        self.assertRedirects(self.client.get(url), reverse('gpd:detail', args=[self.contract.pk]))
         self.contract.employee = self.make_contractor()
         self.contract.save()
-        self.assertNotContains(self.client.get(url), 'не связан со справочником')
+        choices = [('personal_ot_card', 'Личная карточка'), ('siz_card', 'Карточка СИЗ')]
+        with mock.patch('alfa_contracts.ot_documents.ot_choices', return_value=choices), \
+                mock.patch('alfa_contracts.ot_documents.auto_selected', return_value={'personal_ot_card'}), \
+                mock.patch('alfa_contracts.ot_documents.generate', return_value=([(b'x', 'Карточка.docx')], [])) as generate:
+            response = self.client.get(url)
+            self.assertContains(response, 'Личная карточка')
+            self.assertNotContains(response, 'Договор подряда ·')
+            self.assertEqual(response.context['ot_items'][0], ('personal_ot_card', 'Личная карточка', True))
+            response = self.client.post(url, {'docs': ['personal_ot_card', 'contract']})
+            self.assertEqual(response['Content-Type'], 'application/zip')
+            self.assertEqual(generate.call_args.args[1], ['personal_ot_card'])
+            self.assertEqual(self.client.post(url, {}).status_code, 302)
+        # в реестре у договора — Word, документы ОТ и «➕ акт»
+        index = self.client.get(reverse('gpd:index'))
+        self.assertContains(index, reverse('gpd:act_create', args=[self.contract.pk]))
+        self.assertContains(index, reverse('gpd:document', args=[self.contract.pk]))
+        self.assertContains(index, '🦺 Документы ОТ')

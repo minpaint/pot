@@ -1,44 +1,26 @@
 {% extends 'alfa_contracts/layout.html' %}
 {% block gpd_content %}
-<section class="gpd-panel">
-    <header class="gpd-header"><h1>📄 Документы: {{ contract.contractor_name }}</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:detail' contract.pk %}">← К договору</a></header>
+<section class="gpd-panel gpd-panel-narrow">
+    <header class="gpd-header"><h1>🦺 Документы по охране труда</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:detail' contract.pk %}">← К договору</a></header>
     <div class="gpd-body">
-        <div class="gpd-doc-head">
-            <div><strong>{{ contract.contract_template.counterparty|default:'Договор подряда' }}</strong> · № {{ contract.number|default:'б/н' }} от {{ contract.signed_date|date:'d.m.Y' }}</div>
-            <div class="gpd-sub">Период работ {{ contract.start_date|date:'d.m.Y' }} — {{ contract.end_date|date:'d.m.Y' }} · <span class="gpd-badge gpd-badge-{{ contract.deadline_code }}">{{ contract.deadline_state }}</span></div>
+        <div class="gpd-ot-meta">
+            👤 <a href="{% url 'directory:employees:employee_profile' employee.pk %}"><strong>{{ employee.full_name_nominative }}</strong></a>
+            · {{ contract.contract_template.counterparty|default:'договор' }} № {{ contract.number|default:'б/н' }}, {{ contract.start_date|date:'d.m.Y' }} — {{ contract.end_date|date:'d.m.Y' }}
         </div>
-        {% if missing %}<div class="gpd-warning">⚠️ Для документов Word не хватает: {{ missing|join:', ' }} — <a href="{% url 'gpd:settings' %}?org={{ contract.organization_id }}">📄 Образцы договоров</a>.</div>{% endif %}
-
         <form method="post" id="docs-form">
             {% csrf_token %}
-            <div class="gpd-section-title">📋 Документы договора</div>
-            <div class="gpd-doc-list">
-                <label class="gpd-doc-item"><input type="checkbox" name="docs" value="contract" checked> <span>📄 Договор подряда{% if contract.contract_template %} · {{ contract.contract_template.name }}{% endif %}</span></label>
-                {% for act in acts %}
-                <label class="gpd-doc-item"><input type="checkbox" name="docs" value="act-{{ act.pk }}" checked> <span>📑 Акт № {{ act.number|default:'б/н' }} от {{ act.date|date:'d.m.Y' }} · {{ act.amount }} BYN</span></label>
-                {% empty %}
-                <div class="gpd-doc-empty">Актов пока нет — <a href="{% url 'gpd:act_create' contract.pk %}">➕ составить акт</a></div>
-                {% endfor %}
-            </div>
-
-            <div class="gpd-section-title">🦺 Документы по охране труда</div>
-            {% if employee %}
-            <div class="gpd-help mb-2">Те же документы, что при приёме на работу. Отмечены подходящие для этого подрядчика.</div>
-            <div class="gpd-doc-list">
+            <div class="gpd-ot-list">
                 {% for code, name, checked in ot_items %}
-                <label class="gpd-doc-item"><input type="checkbox" name="docs" value="ot-{{ code }}" {% if checked %}checked{% endif %}> <span>{{ name }}</span></label>
+                <label class="gpd-ot-item"><input type="checkbox" name="docs" value="{{ code }}" {% if checked %}checked{% endif %}> <span>{{ name }}</span></label>
+                {% empty %}
+                <div class="gpd-ot-item text-muted">Нет доступных документов.</div>
                 {% endfor %}
             </div>
-            {% else %}
-            <div class="gpd-warning">Подрядчик не связан со справочником сотрудников, поэтому документы по охране труда недоступны. Выберите его из справочника в <a href="{% url 'gpd:edit' contract.pk %}">договоре</a>.</div>
-            {% endif %}
-
+            <div class="gpd-help mt-2">Отмечены подходящие для подрядчика — те же документы, что при приёме на работу. Скачиваются архивом ZIP.</div>
             <div class="gpd-actions mt-3">
-                <button class="btn btn-success" type="submit">📥 Скачать документы</button>
-                <button class="btn btn-outline-secondary" type="button" id="toggle-all">☑️ Выбрать все / снять</button>
-                <a class="btn btn-outline-secondary" href="{% url 'gpd:detail' contract.pk %}">Отмена</a>
+                <button class="btn btn-success btn-sm" type="submit">📥 Скачать</button>
+                <button class="btn btn-outline-secondary btn-sm" type="button" id="toggle-all">☑️ Все / снять</button>
             </div>
-            <div class="gpd-help mt-2">Документы скачаются одним архивом ZIP.</div>
         </form>
     </div>
 </section>

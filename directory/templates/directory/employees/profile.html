@@ -326,7 +326,7 @@
                     <div class="ep-status-row">
                         <div class="ep-status-dot {% if contract.deadline_code == 'active' %}ok{% elif contract.deadline_code == 'upcoming' %}warn{% else %}no{% endif %}"></div>
                         <div class="ep-status-label"><a href="{% url 'gpd:detail' contract.pk %}">{{ contract.contract_template.counterparty|default:'Договор' }} № {{ contract.number|default:'б/н' }}</a></div>
-                        <div class="ep-status-val">{{ contract.start_date|date:"d.m" }}—{{ contract.end_date|date:"d.m.Y" }} · <a href="{% url 'gpd:documents' contract.pk %}" title="Документы по договору">📄</a></div>
+                        <div class="ep-status-val">{{ contract.start_date|date:"d.m" }}—{{ contract.end_date|date:"d.m.Y" }} · <a href="{% url 'gpd:documents' contract.pk %}" title="Документы по охране труда">🦺</a></div>
                     </div>
                     {% empty %}
                     <div class="text-muted small">Договоров пока нет.</div>

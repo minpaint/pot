@@ -30,6 +30,23 @@ a.gpd-tip { cursor:pointer; }
 .gpd-tip:hover::after, .gpd-tip:focus::after { content:attr(data-tip); position:absolute; left:0; top:calc(100% + 6px); z-index:20; width:max-content; max-width:280px; white-space:normal; background:#2c3e50; color:#fff; font-size:.78rem; font-weight:500; line-height:1.35; padding:7px 10px; border-radius:6px; box-shadow:0 4px 12px rgba(0,0,0,.18); }
 .gpd-tip:hover::before, .gpd-tip:focus::before { content:''; position:absolute; left:14px; top:calc(100% + 1px); border:5px solid transparent; border-bottom-color:#2c3e50; z-index:21; }
 .gpd-section-title { font-weight:600; color:#2c3e50; margin:18px 0 8px; }
+.gpd-panel-narrow { max-width:760px; }
+.gpd-fold > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.gpd-fold > summary::-webkit-details-marker { display:none; }
+.gpd-fold > summary::after { content:'▸'; margin-left:auto; color:#9aa0ac; transition:transform .2s; }
+.gpd-fold[open] > summary::after { transform:rotate(90deg); }
+.gpd-fold:not([open]) > summary { border-bottom:none; }
+.gpd-fold-hint { font-weight:400; font-size:.8rem; color:#9aa0ac; }
+.gpd-acts-cell { display:flex; align-items:center; gap:8px; }
+.gpd-count { display:inline-flex; justify-content:center; min-width:24px; padding:1px 7px; border-radius:10px; background:#e3eef8; color:#1a5276; font-weight:600; font-size:.8rem; text-decoration:none; }
+.gpd-mini-btn { font-size:.75rem; padding:1px 8px; border:1px dashed #3498db; border-radius:10px; color:#3498db; text-decoration:none; white-space:nowrap; }
+.gpd-mini-btn:hover { background:#3498db; color:#fff; border-style:solid; }
+.gpd-ot-list { border:1px solid #eef0f3; border-radius:8px; overflow:hidden; }
+.gpd-ot-item { display:flex; align-items:center; gap:10px; padding:7px 14px; margin:0; cursor:pointer; font-size:.9rem; border-bottom:1px solid #f3f4f6; }
+.gpd-ot-item:last-child { border-bottom:none; }
+.gpd-ot-item:hover { background:#f0f7ff; }
+.gpd-ot-item input { width:16px; height:16px; flex-shrink:0; }
+.gpd-ot-meta { color:#6c757d; font-size:.82rem; margin-bottom:12px; }
 .gpd-doc-head { padding:12px 16px; background:#f8f9fa; border-radius:8px; margin-bottom:8px; }
 .gpd-doc-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:8px; }
 .gpd-doc-item { display:flex; gap:10px; align-items:center; padding:10px 14px; border:1px solid #dee2e6; border-radius:8px; cursor:pointer; background:#fff; margin:0; }

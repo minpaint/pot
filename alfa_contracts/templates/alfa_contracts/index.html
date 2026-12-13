@@ -63,9 +63,9 @@
                 <td data-label="Контрагент">{{ contract.contract_template.counterparty|default:'—' }}</td>
                 <td data-label="Договор">{{ contract.number|default:'б/н' }} от {{ contract.signed_date|date:'d.m.Y' }}</td>
                 <td data-label="Период работ">{{ contract.start_date|date:'d.m.Y' }} — {{ contract.end_date|date:'d.m.Y' }}</td>
-                <td data-label="Акты">{{ contract.acts_count }}</td>
+                <td data-label="Акты"><div class="gpd-acts-cell"><a class="gpd-count" href="{% url 'gpd:detail' contract.pk %}#acts" title="Акты по договору">{{ contract.acts_count }}</a><a class="gpd-mini-btn" href="{% url 'gpd:act_create' contract.pk %}" title="Составить акт по этому договору">➕ акт</a></div></td>
                 <td data-label="Состояние"><span class="gpd-badge gpd-badge-{{ contract.deadline_code }}">{{ contract.deadline_state }}</span></td>
-                <td class="td-acts"><div class="gpd-actions justify-content-end"><a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:documents' contract.pk %}">📄 Документы</a><a class="btn btn-outline-secondary btn-sm" href="{% url 'gpd:detail' contract.pk %}">Открыть</a></div></td>
+                <td class="td-acts"><div class="gpd-actions justify-content-end"><a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:document' contract.pk %}" title="Скачать договор Word">⬇ Договор</a>{% if contract.employee_id %}<a class="btn btn-outline-success btn-sm" href="{% url 'gpd:documents' contract.pk %}" title="Документы по охране труда для подрядчика">🦺 Документы ОТ</a>{% endif %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'gpd:detail' contract.pk %}">Открыть</a></div></td>
             </tr>
             {% empty %}<tr><td colspan="8" class="text-muted">Договоров не найдено.</td></tr>{% endfor %}
             </tbody>

@@ -13,13 +13,13 @@
             <div class="col-md-3"><div class="text-muted small">Состояние</div><strong>{{ contract.deadline_state }}</strong></div>
         </div>
         <div class="gpd-actions">
-            <a class="btn btn-success btn-sm" href="{% url 'gpd:documents' contract.pk %}">📄 Документы</a><a class="btn btn-primary btn-sm" href="{% url 'gpd:document' contract.pk %}">⬇ Скачать договор Word</a>
+            {% if contract.employee_id %}<a class="btn btn-outline-light btn-sm" href="{% url 'gpd:documents' contract.pk %}">🦺 Документы ОТ</a>{% endif %}<a class="btn btn-primary btn-sm" href="{% url 'gpd:document' contract.pk %}">⬇ Скачать договор Word</a>
             <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:edit' contract.pk %}">✏️ Изменить</a>
             <a class="btn btn-success btn-sm" href="{% url 'gpd:act_create' contract.pk %}">➕ Составить акт</a>
         </div>
     </div>
 </section>
-<section class="gpd-panel">
+<section id="acts" class="gpd-panel">
     <header class="gpd-header"><h1>📑 Акты выполненных работ</h1></header>
     <div class="gpd-body"><div class="table-responsive"><table class="gpd-table">
         <thead><tr><th>Акт</th><th>Период</th><th>Стоимость</th><th></th></tr></thead>

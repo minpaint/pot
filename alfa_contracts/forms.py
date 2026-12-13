@@ -4,6 +4,7 @@ from django.core.validators import MinValueValidator
 from directory.models import Employee, Position
 from directory.utils.permissions import AccessControlHelper
 from .models import Act, Contract, ContractTemplate, CustomerProfile
+from .rates import split_net
 
 
 class DateInput(forms.DateInput):
@@ -19,6 +20,15 @@ def contractor_queryset(organizations):
     return Employee.objects.visible().filter(
         organization__in=organizations, contract_type='contractor',
     ).order_by('full_name_nominative')
+
+
+def rates_for(organization):
+    """(подоходный налог %, ФСЗН %) организации; без реквизитов — 13 и 1."""
+    profile = CustomerProfile.objects.filter(organization=organization).first() if organization else None
+    if profile:
+        return profile.tax_rate, profile.social_rate
+    return (CustomerProfile._meta.get_field('tax_rate').default,
+            CustomerProfile._meta.get_field('social_rate').default)
 
 
 class OrganizationChoiceMixin:
@@ -66,11 +76,18 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
         for name in ('gross', 'tax', 'social', 'net', 'gross_wb', 'tax_wb', 'social_wb', 'net_wb'):
             self.fields[name].validators.append(MinValueValidator(0))
             self.fields[name].widget.attrs['min'] = 0
+            self.fields[name].widget.attrs['step'] = '0.01'
+        # стоимость, налог и взнос считаются от «к выплате», если их не ввели
+        for name in ('gross', 'tax', 'social'):
+            self.fields[name].required = False
+        self.fields['net'].label = 'К выплате (на руки), BYN'
+        self.fields['net_wb'].label = 'Вторая ставка: к выплате, BYN'
 
     def clean(self):
         data = super().clean()
         employee = data.get('employee')
         organization = data.get('organization')
+        self.fill_amounts(data, organization)
         if employee and organization and employee.organization_id != organization.pk:
             self.add_error('employee', 'Подрядчик относится к другой организации.')
         elif employee:
@@ -81,10 +98,37 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
 
     REQUISITES = ('personal_id', 'bank_account', 'phone')
 
+    def fill_amounts(self, data, organization):
+        """Досчитывает пустые стоимость, налог и взнос от суммы к выплате."""
+        tax_rate, social_rate = rates_for(organization)
+        for suffix in ('', '_wb'):
+            net = data.get('net' + suffix)
+            names = ['gross' + suffix, 'tax' + suffix, 'social' + suffix]
+            if net is None or all(data.get(name) is not None for name in names):
+                continue
+            for name, value in zip(names, split_net(net, tax_rate, social_rate)):
+                if data.get(name) is None:
+                    data[name] = value
+                    self.errors.pop(name, None)
+        for name in ('gross', 'tax', 'social'):
+            if data.get(name) is None and 'net' not in self.errors:
+                self.add_error(name, 'Обязательное поле.')
+
+    def rates_data(self):
+        """Проценты удержаний по организациям — для расчёта в браузере."""
+        return {
+            str(org.pk): dict(zip(('tax', 'social'), map(str, rates_for(org))))
+            for org in self.organizations
+        }
+
     def templates_data(self):
         """Организация и вторая ставка каждого образца — для скрипта формы."""
         return {
-            str(t.pk): {'organization': t.organization_id, 'second_rate': t.second_rate_label}
+            str(t.pk): {
+                'organization': t.organization_id, 'second_rate': t.second_rate_label,
+                'default_net': '' if t.default_net is None else str(t.default_net),
+                'default_net_wb': '' if t.default_net_wb is None else str(t.default_net_wb),
+            }
             for t in self.fields['contract_template'].queryset
         }
 
@@ -209,6 +253,8 @@ class CustomerProfileForm(forms.ModelForm):
         'signer_position': '💼 Должность подписанта',
         'signature_name': '🖊️ Подпись (Фамилия И.О.)',
         'city': '📌 Место составления',
+        'tax_rate': '🧾 Подоходный налог, %',
+        'social_rate': '🛡️ Взнос ФСЗН, %',
     }
     PLACEHOLDERS = {
         'name': 'Общество с ограниченной ответственностью «Ромашка»',
@@ -242,7 +288,10 @@ class ContractTemplateForm(forms.ModelForm):
 
     class Meta:
         model = ContractTemplate
-        fields = ['kind', 'name', 'counterparty', 'file', 'second_rate_label', 'is_active']
+        fields = [
+            'kind', 'name', 'counterparty', 'file', 'second_rate_label',
+            'default_net', 'default_net_wb', 'is_active',
+        ]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -275,6 +324,9 @@ class ContractTemplateForm(forms.ModelForm):
         if kind == ContractTemplate.KIND_ACT:
             data['second_rate_label'] = ''
             data['counterparty'] = ''
+            data['default_net'] = None
+        if not data.get('second_rate_label'):
+            data['default_net_wb'] = None
         elif not data.get('counterparty'):
             data['counterparty'] = data.get('name', '')
         return data

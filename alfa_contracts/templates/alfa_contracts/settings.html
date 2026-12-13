@@ -51,6 +51,14 @@
                                     {% include 'alfa_contracts/_field.html' with field=form.city %}
                                 </div>
                             </div>
+                            <div class="gpd-section">
+                                <div class="gpd-section-head"><span class="gpd-section-icon">🧮</span><div><strong>Удержания</strong><small>По ним в договоре считаются стоимость, налог и взнос от суммы «к выплате»</small></div></div>
+                                <div class="gpd-grid-4">
+                                    {% include 'alfa_contracts/_field.html' with field=form.tax_rate %}
+                                    {% include 'alfa_contracts/_field.html' with field=form.social_rate %}
+                                    <div class="span-2 gpd-calc-example" id="rate-example"></div>
+                                </div>
+                            </div>
                         </div>
 
                         <aside class="gpd-preview" aria-live="polite">
@@ -83,7 +91,7 @@
                     <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_create' %}?org={{ organization.pk }}&kind=act">➕ Образец акта</a>
                 </div>
                 <table class="gpd-table">
-                    <thead><tr><th>Название</th><th>Контрагент</th><th>Документ</th><th>Вторая ставка</th><th>Договоров</th><th>Состояние</th><th></th></tr></thead>
+                    <thead><tr><th>Название</th><th>Контрагент</th><th>Документ</th><th>Вторая ставка</th><th>К выплате</th><th>Договоров</th><th>Состояние</th><th></th></tr></thead>
                     <tbody>
                     {% for t in templates %}
                     <tr>
@@ -91,6 +99,7 @@
                         <td data-label="Контрагент">{{ t.counterparty|default:'—' }}</td>
                         <td data-label="Документ">{{ t.get_kind_display }}</td>
                         <td data-label="Вторая ставка">{{ t.second_rate_label|default:'—' }}</td>
+                        <td data-label="К выплате">{% if t.default_net is not None %}{{ t.default_net }}{% if t.default_net_wb is not None %} / {{ t.default_net_wb }}{% endif %} BYN{% else %}—{% endif %}</td>
                         <td data-label="Договоров">{% if t.kind == 'contract' %}{{ t.used }}{% else %}—{% endif %}</td>
                         <td data-label="Состояние">{% if t.is_active %}<span class="gpd-badge gpd-badge-active">используется</span>{% else %}<span class="gpd-badge gpd-badge-muted">отключён</span>{% endif %}</td>
                         <td class="td-acts"><div class="gpd-actions justify-content-end">
@@ -98,7 +107,7 @@
                             <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:template_edit' t.pk %}">✏️ Изменить</a>
                         </div></td>
                     </tr>
-                    {% empty %}<tr><td colspan="7" class="text-muted">Образцов пока нет — загрузите файл Word с полями из списка ниже.</td></tr>{% endfor %}
+                    {% empty %}<tr><td colspan="8" class="text-muted">Образцов пока нет — загрузите файл Word с полями из списка ниже.</td></tr>{% endfor %}
                     </tbody>
                 </table>
                 <div class="gpd-help mt-2">Для акта используется последний обновлённый образец со статусом «используется».</div>
@@ -142,8 +151,25 @@
         progress.textContent = 'заполнено ' + filled + ' из ' + inputs.length;
         progress.className = 'gpd-badge ' + (filled === inputs.length ? 'gpd-badge-active' : 'gpd-badge-upcoming');
     };
+    // Пример расчёта при текущих процентах
+    const example = document.getElementById('rate-example');
+    const showExample = () => {
+        const tax = parseFloat(box.querySelector('[name=tax_rate]').value.replace(',', '.')) || 0;
+        const social = parseFloat(box.querySelector('[name=social_rate]').value.replace(',', '.')) || 0;
+        const share = 1 - (tax + social) / 100;
+        if (share <= 0) { example.textContent = ''; return; }
+        const net = 10000;
+        const gross = Math.round(net / share);
+        const fsz = Math.round(gross * social / 100);
+        const money = cents => (cents / 100).toFixed(2);
+        example.innerHTML = '';
+        example.append('Пример: на руки ', Object.assign(document.createElement('strong'), {textContent: money(net)}),
+            ' → стоимость ' + money(gross) + ', налог ' + money(gross - net - fsz) + ', ФСЗН ' + money(fsz));
+    };
     box.addEventListener('input', update);
+    box.addEventListener('input', showExample);
     update();
+    showExample();
 })();
 </script>
 {% endblock %}

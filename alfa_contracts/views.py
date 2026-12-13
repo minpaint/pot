@@ -139,6 +139,7 @@ def contract_edit(request, pk=None):
     return render(request, 'alfa_contracts/contract_form.html', {
         'form': form, 'title': 'Договор подряда', 'contract': contract,
         'autofill': form.autofill_data(), 'templates_data': form.templates_data(),
+        'rates_data': form.rates_data(),
         'show_organization': len(form.organizations) > 1,
     })
 

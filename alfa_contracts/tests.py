@@ -15,6 +15,7 @@ from docx import Document
 from directory.models import Employee, Organization, Position
 
 from .models import Contract, ContractTemplate, CustomerProfile
+from .rates import split_net
 
 MEDIA = tempfile.mkdtemp(prefix='gpd-test-media-')
 
@@ -341,6 +342,7 @@ class GpdContractsTests(TestCase):
         response = self.client.post(url, {
             'org': self.org.pk, 'name': 'ООО «Новое имя»', 'city': 'г. Гомель',
             'representative': 'директора', 'basis': 'Устава', 'signature_name': 'Иванов И.И.',
+            'tax_rate': '13', 'social_rate': '1',
         })
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.org.gpd_customer.__class__.objects.get(organization=self.org).name, 'ООО «Новое имя»')
@@ -366,3 +368,46 @@ class GpdContractsTests(TestCase):
         created.refresh_from_db()
         self.assertEqual((created.name, created.kind, created.is_active), ('Новый-2', 'contract', False))
         self.assertTrue(created.file)
+
+    def test_split_net_matches_manual_contracts(self):
+        from decimal import Decimal as D
+        self.assertEqual(split_net('99.00', 13, 1), (D('115.12'), D('14.97'), D('1.15')))
+        self.assertEqual(split_net('132.00', 13, 1), (D('153.49'), D('19.96'), D('1.53')))
+        for net in ('1', '57.35', '250', '1000.01'):
+            gross, tax, social = split_net(net, 13, 1)
+            self.assertEqual(gross - tax - social, D(net))
+
+    def test_amounts_calculated_from_net_and_template_defaults(self):
+        CustomerProfile.objects.filter(organization=self.org).update(tax_rate=20, social_rate=1)
+        ContractTemplate.objects.filter(pk=self.wb.pk).update(default_net='99.00', default_net_wb='132.00')
+        self.client.force_login(self.alfa)
+        response = self.client.get(reverse('gpd:create'))
+        self.assertEqual(response.context['templates_data'][str(self.wb.pk)]['default_net'], '99.00')
+        self.assertEqual(response.context['rates_data'][str(self.org.pk)], {'tax': '20.00', 'social': '1.00'})
+        # введена только сумма к выплате — остальное досчитывается на сервере по процентам организации
+        response = self.client.post(reverse('gpd:create'), {
+            'organization': self.org.pk, 'contract_template': self.wb.pk, 'number': 'Р-1',
+            'signed_date': '2026-01-01', 'start_date': '2026-01-02', 'end_date': '2026-01-31',
+            'status': 'draft', 'contractor_name': 'Имя', 'net': '79.00', 'net_wb': '158.00',
+        })
+        self.assertEqual(response.status_code, 302)
+        c = Contract.objects.get(number='Р-1')
+        self.assertEqual((str(c.gross), str(c.tax), str(c.social), str(c.net)), ('100.00', '20.00', '1.00', '79.00'))
+        self.assertEqual((str(c.gross_wb), str(c.tax_wb), str(c.social_wb)), ('200.00', '40.00', '2.00'))
+        # введённые вручную суммы не пересчитываются
+        response = self.client.post(reverse('gpd:edit', args=[c.pk]), {
+            'organization': self.org.pk, 'contract_template': self.ozon.pk, 'number': 'Р-1',
+            'signed_date': '2026-01-01', 'start_date': '2026-01-02', 'end_date': '2026-01-31',
+            'status': 'draft', 'contractor_name': 'Имя', 'net': '79.00',
+            'gross': '101.00', 'tax': '21.00', 'social': '1.00',
+        })
+        self.assertEqual(response.status_code, 302)
+        c.refresh_from_db()
+        self.assertEqual(str(c.gross), '101.00')
+        # без суммы к выплате — ошибка на поле
+        response = self.client.post(reverse('gpd:create'), {
+            'organization': self.org.pk, 'contract_template': self.ozon.pk,
+            'signed_date': '2026-01-01', 'start_date': '2026-01-02', 'end_date': '2026-01-31',
+            'status': 'draft', 'contractor_name': 'Имя',
+        })
+        self.assertIn('net', response.context['form'].errors)

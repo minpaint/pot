@@ -56,22 +56,23 @@
             <div class="gpd-block">
                 <h2 class="gpd-block-title">💰 Оплата</h2>
                 <div class="gpd-block-body">
+                    <div class="gpd-calc-hint">🧮 <span>Введите сумму <strong>к выплате</strong> — стоимость, подоходный налог (<span class="js-tax-rate"></span>%) и взнос ФСЗН (<span class="js-social-rate"></span>%) посчитаются сами. Проценты задаются в <a href="{% url 'gpd:settings' %}">⚙️ настройках</a>.</span></div>
                     <div class="gpd-form gpd-form-money">
+                        <div class="gpd-net-field">{% include 'alfa_contracts/_field.html' with field=form.net %}</div>
                         {% include 'alfa_contracts/_field.html' with field=form.gross %}
                         {% include 'alfa_contracts/_field.html' with field=form.tax %}
                         {% include 'alfa_contracts/_field.html' with field=form.social %}
-                        {% include 'alfa_contracts/_field.html' with field=form.net %}
                     </div>
                     <div id="wb-rate">
                         <div class="gpd-subtitle">📦 Вторая ставка: <span id="wb-rate-label"></span></div>
                         <div class="gpd-form gpd-form-money">
+                            <div class="gpd-net-field">{% include 'alfa_contracts/_field.html' with field=form.net_wb %}</div>
                             {% include 'alfa_contracts/_field.html' with field=form.gross_wb %}
                             {% include 'alfa_contracts/_field.html' with field=form.tax_wb %}
                             {% include 'alfa_contracts/_field.html' with field=form.social_wb %}
-                            {% include 'alfa_contracts/_field.html' with field=form.net_wb %}
                         </div>
                     </div>
-                    <div class="gpd-help mt-2">Налоги и взносы вводятся вручную.</div>
+                    <div class="gpd-help mt-2">Посчитанные суммы можно поправить вручную.</div>
                 </div>
             </div>
 
@@ -81,6 +82,7 @@
 </section>
 {{ autofill|json_script:"contractor-autofill" }}
 {{ templates_data|json_script:"contract-templates" }}
+{{ rates_data|json_script:"contract-rates" }}
 {% endblock %}
 
 {% block extra_js %}
@@ -189,6 +191,53 @@
         field('organization').addEventListener('change', filterContractors);
     }
     filterContractors();
+
+    // Расчёт от суммы «к выплате» по процентам организации
+    const rates = JSON.parse(document.getElementById('contract-rates').textContent);
+    const currentRates = () => {
+        const r = rates[field('organization').value] || Object.values(rates)[0] || {tax: '13', social: '1'};
+        return {tax: parseFloat(r.tax), social: parseFloat(r.social)};
+    };
+    const showRates = () => {
+        const r = currentRates();
+        document.querySelectorAll('.js-tax-rate').forEach(el => { el.textContent = r.tax; });
+        document.querySelectorAll('.js-social-rate').forEach(el => { el.textContent = r.social; });
+    };
+    const recalc = suffix => {
+        const net = parseFloat(String(field('net' + suffix).value).replace(',', '.'));
+        if (isNaN(net)) return;
+        const r = currentRates();
+        const share = 1 - (r.tax + r.social) / 100;
+        if (share <= 0) return;
+        const netCents = Math.round(net * 100);
+        const gross = Math.round(netCents / share);
+        const social = Math.round(gross * r.social / 100);
+        const values = {gross: gross, tax: gross - netCents - social, social: social};
+        Object.entries(values).forEach(([name, cents]) => { field(name + suffix).value = (cents / 100).toFixed(2); });
+    };
+    ['', '_wb'].forEach(suffix => {
+        field('net' + suffix).addEventListener('input', () => recalc(suffix));
+    });
+
+    // Ставка по умолчанию из образца — в пустое или ранее подставленное поле
+    const applyTemplateRates = () => {
+        const template = templates[field('contract_template').value];
+        if (!template) return;
+        ['net', 'net_wb'].forEach(name => {
+            const input = field(name);
+            const value = template['default_' + name];
+            if (!value || (input.value && !input.dataset.autofilled)) return;
+            input.value = value;
+            input.dataset.autofilled = '1';
+            recalc(name === 'net' ? '' : '_wb');
+        });
+    };
+
+    field('contract_template').addEventListener('change', applyTemplateRates);
+    if (field('organization').tagName === 'SELECT') {
+        field('organization').addEventListener('change', () => { showRates(); recalc(''); recalc('_wb'); });
+    }
+    showRates();
 
     field('contract_template').addEventListener('change', toggleWb);
     toggleWb();

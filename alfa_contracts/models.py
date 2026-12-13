@@ -1,4 +1,4 @@
-from django.core.validators import FileExtensionValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -31,6 +31,14 @@ class CustomerProfile(models.Model):
     signer_position = models.CharField('Должность подписанта', max_length=255, blank=True)
     signature_name = models.CharField(
         'Подписант: фамилия и инициалы', max_length=100, help_text='Например: Иванов И.И.',
+    )
+    tax_rate = models.DecimalField(
+        'Подоходный налог, %', max_digits=5, decimal_places=2, default=13,
+        validators=[MinValueValidator(0), MaxValueValidator(50)],
+    )
+    social_rate = models.DecimalField(
+        'Взнос ФСЗН, %', max_digits=5, decimal_places=2, default=1,
+        validators=[MinValueValidator(0), MaxValueValidator(50)],
     )
 
     class Meta:
@@ -75,6 +83,15 @@ class ContractTemplate(models.Model):
     second_rate_label = models.CharField(
         'Вторая ставка', max_length=100, blank=True,
         help_text='Название второго вида работ, например «WB комплектация». Пусто — ставка одна.',
+    )
+    default_net = models.DecimalField(
+        'К выплате по умолчанию, BYN', max_digits=12, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0)],
+        help_text='Подставится в новый договор; стоимость, налог и взнос посчитаются сами.',
+    )
+    default_net_wb = models.DecimalField(
+        'Вторая ставка: к выплате по умолчанию, BYN', max_digits=12, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0)],
     )
     is_active = models.BooleanField('Используется', default=True)
     updated_at = models.DateTimeField(auto_now=True)

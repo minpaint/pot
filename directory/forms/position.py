@@ -49,8 +49,8 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
                 attrs={'data-placeholder': '⚙️ Выберите оборудование...'}
             ),
             'contract_work_name': forms.Textarea(attrs={'rows': 2}),
-            'safety_instructions_numbers': forms.Textarea(attrs={'rows': 1}),
-            'company_vehicle_instructions': forms.Textarea(attrs={'rows': 1}),
+            'safety_instructions_numbers': forms.TextInput(),
+            'company_vehicle_instructions': forms.TextInput(),
         }
 
     def __init__(self, *args, **kwargs):

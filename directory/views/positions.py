@@ -269,7 +269,39 @@ class PositionUpdateView(LoginRequiredMixin, AccessControlObjectMixin, UpdateVie
         context = super().get_context_data(**kwargs)
         context['title'] = 'Редактирование должности'
         context['can_delete_position'] = _user_can_delete_position(self.request.user)
+        context['siz_info'] = position_siz_summary(self.object)
+        context['medical_factors'] = position_medical_summary(self.object)
         return context
+
+
+def position_siz_summary(position):
+    """Какие СИЗ положены должности и откуда нормы — для блока на форме должности."""
+    from directory.models import ProfessionSIZNorm
+    if not position.requires_siz:
+        return {'source': 'not_required', 'items': []}
+    own = list(position.siz_norms.select_related('siz').order_by('condition', 'order'))
+    if own:
+        return {'source': 'own', 'items': own}
+    if position.siz_norms_overridden:
+        return {'source': 'none', 'items': []}
+    reference = list(ProfessionSIZNorm.objects.filter(
+        profession_name__iexact=position.position_name,
+    ).select_related('siz').order_by('condition', 'order'))
+    return {'source': 'reference' if reference else 'none', 'items': reference}
+
+
+def position_medical_summary(position):
+    """Действующие вредные факторы должности: свои (переопределены) или из эталонных норм."""
+    from directory.signals import get_harmful_factors_for_position
+    own = position.medical_factors.filter(is_disabled=False).select_related('harmful_factor')
+    if own.exists():
+        return {'source': 'own', 'items': [
+            {'factor': pmf.harmful_factor, 'periodicity': pmf.periodicity} for pmf in own
+        ]}
+    factors = list(get_harmful_factors_for_position(position))
+    return {'source': 'reference' if factors else 'none', 'items': [
+        {'factor': factor, 'periodicity': factor.periodicity} for factor in factors
+    ]}
 
 class PositionDeleteView(LoginRequiredMixin, UserPassesTestMixin, AccessControlObjectMixin, DeleteView):
     model = Position

@@ -15,6 +15,11 @@ from .mixins import OrganizationRestrictionFormMixin
 
 
 class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
+    harmful_factors = forms.ModelMultipleChoiceField(
+        label='Вредные факторы медосмотров', required=False, queryset=None,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
     class Meta:
         model = Position
         # Вредные факторы редактируются отдельно (своя периодичность и отключение по фактору):
@@ -55,6 +60,14 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+        from deadline_control.models import HarmfulFactor
+        from directory.signals import get_harmful_factors_for_position
+        self.fields['harmful_factors'].queryset = HarmfulFactor.objects.order_by('short_name')
+        if self.instance.pk:
+            self.initial['harmful_factors'] = list(
+                get_harmful_factors_for_position(self.instance).values_list('pk', flat=True)
+            )
 
         # 🎨 Настройка crispy-forms
         self.helper = FormHelper()
@@ -140,3 +153,29 @@ class PositionForm(OrganizationRestrictionFormMixin, forms.ModelForm):
 
         self.fields['documents'].queryset = docs_qs.distinct()
         self.fields['equipment'].queryset = equip_qs.distinct()
+
+
+    def save(self, commit=True):
+        position = super().save(commit)
+        if commit and 'harmful_factors' in self.changed_data:
+            self.save_harmful_factors(position)
+        return position
+
+    def save_harmful_factors(self, position):
+        """Выбранные факторы — свои нормы медосмотров должности.
+
+        Существующие записи не удаляются, а отключаются: у них своя периодичность и заметки.
+        """
+        from deadline_control.models import PositionMedicalFactor
+        chosen = {factor.pk for factor in self.cleaned_data['harmful_factors']}
+        existing = {pmf.harmful_factor_id: pmf for pmf in PositionMedicalFactor.objects.filter(position=position)}
+        for factor_id, pmf in existing.items():
+            disabled = factor_id not in chosen
+            if pmf.is_disabled != disabled:
+                pmf.is_disabled = disabled
+                pmf.save(update_fields=['is_disabled'])
+        for factor_id in chosen - existing.keys():
+            PositionMedicalFactor.objects.create(position=position, harmful_factor_id=factor_id)
+        if not position.medical_norms_overridden:
+            position.medical_norms_overridden = True
+            position.save(update_fields=['medical_norms_overridden'])

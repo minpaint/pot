@@ -247,6 +247,30 @@
     text-align: left; resize: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
     font-family: inherit;
 }
+/* ── Нормы СИЗ и медосмотров ── */
+.pf-norms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.pf-card-tools { margin-left: auto; display: flex; gap: 6px; }
+.pf-tool-btn { font-size: 0.75rem; font-weight: 600; padding: 2px 10px; border: 1px solid #b8d4ea; border-radius: 12px; background: #fff; color: #1a5276; text-decoration: none; cursor: pointer; }
+.pf-tool-btn:hover, .pf-tool-btn.active { background: #3498db; border-color: #3498db; color: #fff; }
+.pf-norm-source { margin-bottom: 6px; }
+.pf-badge { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 2px 9px; border-radius: 10px; }
+.pf-badge-own { background: #e3eef8; color: #1a5276; }
+.pf-badge-ref { background: #f0f0f0; color: #6c757d; }
+.pf-norm-list { list-style: none; margin: 0 0 8px; padding: 0; max-height: 240px; overflow-y: auto; }
+.pf-norm-list li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #f5f5f5; font-size: 0.85rem; }
+.pf-norm-list li:last-child { border-bottom: none; }
+.pf-norm-name { color: #2c3e50; min-width: 0; }
+.pf-norm-meta { color: #9aa0ac; white-space: nowrap; font-size: 0.8rem; }
+.pf-empty { color: #6c757d; font-size: 0.85rem; padding: 4px 0 10px; }
+.pf-norm-flags { border-top: 1px dashed #e5e7eb; padding-top: 8px; margin-top: 4px; }
+.pf-factor-grid { display: grid; grid-template-columns: 1fr; gap: 2px; max-height: 280px; overflow-y: auto; }
+.pf-factor { display: flex; align-items: center; gap: 8px; padding: 4px 6px; margin: 0; border-radius: 6px; cursor: pointer; font-size: 0.85rem; color: #2c3e50; }
+.pf-factor:hover { background: #f0f7ff; }
+.pf-factor input { width: 16px; height: 16px; flex-shrink: 0; margin: 0; }
+.pf-height { padding: 6px 0 0; }
+@media (max-width: 1199px) {
+    .pf-norms { grid-template-columns: 1fr; }
+}
 @media (max-width: 1199px) {
     .pf-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -291,26 +315,35 @@
         {% endif %}
 
         <div class="row g-3">
-            <!-- Левая колонка: что за должность и какие документы -->
+            <!-- Левая колонка -->
             <div class="col-xl-8">
                 <div class="pf-card">
                     <div class="pf-card-header">👔 Основная информация</div>
-                    <div class="pf-card-body pf-grid-4">
-                        {% include 'directory/positions/_pf_field.html' with field=form.position_name span=2 label="Название должности" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.organization span=2 label="🏢 Организация" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.subdivision span=2 label="🏭 Подразделение" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.department span=2 label="📂 Отдел" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.responsibility_types span=4 label="📋 Виды ответственности" %}
+                    <div class="pf-card-body">
+                        <div class="pf-grid-4">
+                            {% include 'directory/positions/_pf_field.html' with field=form.position_name span=2 label="Название должности" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.organization span=2 label="🏢 Организация" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.subdivision span=2 label="🏭 Подразделение" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.department span=2 label="📂 Отдел" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.electrical_safety_group label="⚡ Электробезопасность" %}
+                            {% include 'directory/positions/_pf_field.html' with field=form.internship_period_days label="Стажировка, дней" %}
+                            <div class="pf-field pf-span-2">
+                                <label>🪜 Работа на высоте, группа</label>
+                                <div class="pf-checks-inline pf-height">
+                                    {% include 'directory/positions/_pf_check.html' with field=form.height_group_1 label="1" %}
+                                    {% include 'directory/positions/_pf_check.html' with field=form.height_group_2 label="2" %}
+                                    {% include 'directory/positions/_pf_check.html' with field=form.height_group_3 label="3" %}
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
                 <div class="pf-card">
-                    <div class="pf-card-header">📄 Инструкции, документы, оборудование</div>
+                    <div class="pf-card-header">📄 Инструкции по охране труда</div>
                     <div class="pf-card-body pf-grid-2">
                         {% include 'directory/positions/_pf_field.html' with field=form.safety_instructions_numbers label="Номера инструкций по ОТ" %}
                         {% include 'directory/positions/_pf_field.html' with field=form.company_vehicle_instructions label="🚗 Инструкции для служебного авто" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.documents label="📎 Документы" %}
-                        {% include 'directory/positions/_pf_field.html' with field=form.equipment label="⚙️ Оборудование" %}
                     </div>
                 </div>
 
@@ -321,9 +354,75 @@
                         {% include 'directory/positions/_pf_field.html' with field=form.contract_safety_instructions span=2 label="Инструкции по ОТ для подрядчика" %}
                     </div>
                 </div>
+
+                <div class="pf-norms">
+                    <!-- Нормы СИЗ -->
+                    <div class="pf-card">
+                        <div class="pf-card-header">🛡️ Нормы СИЗ
+                            {% if object %}<span class="pf-card-tools">
+                                <a href="{% url 'directory:siz:siznorm_create' %}?position_id={{ object.pk }}" class="pf-tool-btn" title="Добавить норму выдачи СИЗ">➕ Добавить</a>
+                                {% if user.is_staff %}<a href="{% url 'admin:directory_position_change' object.pk %}" class="pf-tool-btn" title="Изменить нормы СИЗ должности">✏️ Изменить</a>{% endif %}
+                            </span>{% endif %}
+                        </div>
+                        <div class="pf-card-body">
+                            {% if not object %}
+                            <div class="pf-empty">Нормы появятся после сохранения должности.</div>
+                            {% elif siz_info.source == 'not_required' %}
+                            <div class="pf-empty">🚫 СИЗ для должности не требуются.</div>
+                            {% elif siz_info.items %}
+                            <div class="pf-norm-source">{% if siz_info.source == 'own' %}<span class="pf-badge pf-badge-own">свои нормы должности</span>{% else %}<span class="pf-badge pf-badge-ref">из справочника профессий</span>{% endif %}</div>
+                            <ul class="pf-norm-list">
+                                {% for norm in siz_info.items %}
+                                <li><span class="pf-norm-name">{{ norm.siz.name }}</span><span class="pf-norm-meta">{{ norm.quantity }} {{ norm.siz.unit }}{% if norm.siz.wear_period %} · {{ norm.siz.wear_period }} мес.{% endif %}{% if norm.condition %} · {{ norm.condition }}{% endif %}</span></li>
+                                {% endfor %}
+                            </ul>
+                            {% else %}
+                            <div class="pf-empty">{% if object.siz_norms_overridden %}🚫 СИЗ не положены (нормы переопределены без СИЗ).{% else %}Норм СИЗ нет ни у должности, ни в справочнике профессий.{% endif %}</div>
+                            {% endif %}
+                            <div class="pf-checks-inline pf-norm-flags">
+                                {% include 'directory/positions/_pf_check.html' with field=form.requires_siz label="Требуются СИЗ" %}
+                                {% include 'directory/positions/_pf_check.html' with field=form.siz_norms_overridden label="Свои нормы СИЗ" %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Медосмотры -->
+                    <div class="pf-card" id="medical-card">
+                        <div class="pf-card-header">🏥 Медосмотры: вредные факторы
+                            <span class="pf-card-tools"><button type="button" class="pf-tool-btn" id="medical-edit">✏️ Изменить</button></span>
+                        </div>
+                        <div class="pf-card-body">
+                            <div class="pf-medical-view">
+                                {% if medical_factors.items %}
+                                <div class="pf-norm-source">{% if medical_factors.source == 'own' %}<span class="pf-badge pf-badge-own">свои нормы должности</span>{% else %}<span class="pf-badge pf-badge-ref">из эталонных норм по профессии</span>{% endif %}</div>
+                                <ul class="pf-norm-list">
+                                    {% for item in medical_factors.items %}
+                                    <li title="{{ item.factor.full_name }}"><span class="pf-norm-name">{{ item.factor.short_name }}</span><span class="pf-norm-meta">раз в {{ item.periodicity }} мес.</span></li>
+                                    {% endfor %}
+                                </ul>
+                                {% else %}
+                                <div class="pf-empty">Вредных факторов нет — периодический медосмотр по должности не требуется.</div>
+                                {% endif %}
+                            </div>
+                            <div class="pf-medical-edit" hidden>
+                                <div class="pf-hint mb-2">Отметьте факторы для этой должности. Периодичность — из справочника факторов.</div>
+                                <div class="pf-factor-grid">
+                                    {% for checkbox in form.harmful_factors %}
+                                    <label class="pf-factor" title="{{ checkbox.choice_label }}">{{ checkbox.tag }} <span>{{ checkbox.choice_label }}</span></label>
+                                    {% endfor %}
+                                </div>
+                                {% if form.harmful_factors.errors %}<ul class="errorlist">{% for e in form.harmful_factors.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+                                <div class="pf-hint mt-1">Изменения сохранятся кнопкой «💾 Сохранить».</div>
+                            </div>
+                            <div class="pf-checks-inline pf-norm-flags">
+                                {% include 'directory/positions/_pf_check.html' with field=form.medical_norms_overridden label="Свои нормы медосмотров" %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <!-- Правая колонка: роли, допуски, нормы -->
+            <!-- Правая колонка -->
             <div class="col-xl-4">
                 <div class="pf-card">
                     <div class="pf-card-header">✅ Роли в охране труда</div>
@@ -338,28 +437,17 @@
                 </div>
 
                 <div class="pf-card">
-                    <div class="pf-card-header">⚡ Допуски и стажировка</div>
+                    <div class="pf-card-header">📋 Виды ответственности</div>
                     <div class="pf-card-body">
-                        <div class="pf-grid-2">
-                            {% include 'directory/positions/_pf_field.html' with field=form.electrical_safety_group label="⚡ Электробезопасность" %}
-                            {% include 'directory/positions/_pf_field.html' with field=form.internship_period_days label="Стажировка, дней" %}
-                        </div>
-                        <div class="pf-subtitle">🪜 Работа на высоте, группа</div>
-                        <div class="pf-checks-inline">
-                            {% include 'directory/positions/_pf_check.html' with field=form.height_group_1 label="1" %}
-                            {% include 'directory/positions/_pf_check.html' with field=form.height_group_2 label="2" %}
-                            {% include 'directory/positions/_pf_check.html' with field=form.height_group_3 label="3" %}
-                        </div>
+                        {% include 'directory/positions/_pf_field.html' with field=form.responsibility_types label="Виды ответственности" %}
                     </div>
                 </div>
 
                 <div class="pf-card">
-                    <div class="pf-card-header">🛡️ Нормы СИЗ и медосмотров</div>
-                    <div class="pf-card-body pf-checks">
-                        {% include 'directory/positions/_pf_check.html' with field=form.requires_siz label="🛡️ Требуются СИЗ" %}
-                        {% include 'directory/positions/_pf_check.html' with field=form.siz_norms_overridden label="🛡️ Свои нормы СИЗ" %}
-                        {% include 'directory/positions/_pf_check.html' with field=form.medical_norms_overridden label="🏥 Свои нормы медосмотров" %}
-                        <div class="pf-hint">«Свои нормы» — для должности используются только нормы, заданные для неё; если их нет — СИЗ или медосмотры не положены. Подсказки — при наведении.</div>
+                    <div class="pf-card-header">📎 Документы и оборудование</div>
+                    <div class="pf-card-body">
+                        {% include 'directory/positions/_pf_field.html' with field=form.documents label="📎 Документы" %}
+                        {% include 'directory/positions/_pf_field.html' with field=form.equipment label="⚙️ Оборудование" %}
                     </div>
                 </div>
             </div>
@@ -378,4 +466,21 @@
 
 {% block extra_js %}
 {{ form.media.js }}
+<script>
+// Вредные факторы: просмотр ⇄ выбор галочками
+(function () {
+    const card = document.getElementById('medical-card');
+    const button = document.getElementById('medical-edit');
+    const view = card.querySelector('.pf-medical-view');
+    const edit = card.querySelector('.pf-medical-edit');
+    const open = show => {
+        edit.hidden = !show; view.hidden = show;
+        button.classList.toggle('active', show);
+        button.textContent = show ? '👁️ Показать текущие' : '✏️ Изменить';
+    };
+    button.addEventListener('click', () => open(edit.hidden));
+    // после ошибки сохранения редактор остаётся открытым
+    if (card.querySelector('.pf-medical-edit .errorlist')) open(true);
+})();
+</script>
 {% endblock %}

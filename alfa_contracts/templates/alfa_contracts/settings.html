@@ -1,7 +1,8 @@
 {% extends 'alfa_contracts/layout.html' %}
 {% block gpd_content %}
-<section class="gpd-panel">
-    <header class="gpd-header"><h1>⚙️ Настройки договоров подряда{% if not show_organization %} · {{ organization.short_name_ru }}{% endif %}</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:index' %}">← Реестр</a></header>
+{% include 'alfa_contracts/_tabs.html' %}
+<section class="gpd-panel gpd-panel-tabbed">
+    <header class="gpd-header"><h1>📄 Образцы договоров{% if not show_organization %} · {{ organization.short_name_ru }}{% endif %}</h1></header>
     <div class="gpd-body">
         {% if show_organization %}
         <form class="gpd-topbar" method="get">

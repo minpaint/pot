@@ -1,0 +1,133 @@
+{% extends 'alfa_contracts/layout.html' %}
+{% block gpd_content %}
+{% include 'alfa_contracts/_tabs.html' %}
+<div class="gpd-panel gpd-panel-tabbed">
+    <header class="gpd-header"><h1>👷 Подрядчики</h1><a class="btn btn-light btn-sm" href="{% url 'gpd:create' %}">➕ Заключить договор</a></header>
+    <div class="gpd-body">
+        <form class="gpd-topbar" method="get">
+            <div class="gpd-filter gpd-filter-wide">
+                <label for="c-q">🔍 Поиск</label>
+                <input class="form-control form-control-sm" id="c-q" type="search" name="q" value="{{ f.q }}" placeholder="ФИО, телефон, идентификационный номер">
+            </div>
+            <div class="gpd-filter">
+                <label for="c-contract">📋 Договор</label>
+                <select class="form-select form-select-sm" id="c-contract" name="contract">
+                    <option value="">Все</option>
+                    <option value="active" {% if f.contract == 'active' %}selected{% endif %}>Работает по договору</option>
+                    <option value="ending" {% if f.contract == 'ending' %}selected{% endif %}>Договор заканчивается</option>
+                    <option value="none" {% if f.contract == 'none' %}selected{% endif %}>Без действующего договора</option>
+                </select>
+            </div>
+            <div class="gpd-filter">
+                <label for="c-medical">🏥 Медосмотр</label>
+                <select class="form-select form-select-sm" id="c-medical" name="medical">
+                    <option value="">Все</option>
+                    <option value="overdue" {% if f.medical == 'overdue' %}selected{% endif %}>Просрочен</option>
+                    <option value="soon" {% if f.medical == 'soon' %}selected{% endif %}>Истекает за 30 дней</option>
+                    <option value="missing" {% if f.medical == 'missing' %}selected{% endif %}>Не пройден / не заведён</option>
+                </select>
+            </div>
+            <div class="gpd-filter-actions">
+                <button class="btn btn-primary btn-sm" type="submit">Найти</button>
+                {% if has_filters %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'gpd:contractors' %}">Сбросить</a>{% endif %}
+            </div>
+        </form>
+
+        <div class="gpd-found">Подрядчиков: <strong>{{ page.paginator.count }}</strong> · это сотрудники из раздела «Сотрудники» с видом договора «Договор подряда»</div>
+        <table class="gpd-table">
+            <thead><tr><th>Подрядчик</th><th>Текущий договор</th><th>Договоров</th><th>Медосмотр</th><th></th></tr></thead>
+            <tbody>
+            {% for row in rows %}{% with p=row.person c=row.contract %}
+            <tr>
+                <td data-label="Подрядчик">
+                    <a class="gpd-person" href="{% url 'directory:employees:employee_profile' p.pk %}" title="Карточка в «Сотрудниках»">👤 {{ p.full_name_nominative }}</a>
+                    <div class="gpd-sub">
+                        {% if p.phone %}📞 {{ p.phone }}{% endif %}
+                        {% if row.requisites_ok %}<span class="gpd-badge gpd-badge-active" title="ИН и расчётный счёт заполнены">✅ реквизиты</span>{% else %}<span class="gpd-badge gpd-badge-upcoming" title="Нет идентификационного номера или расчётного счёта">⚠️ реквизиты</span>{% endif %}
+                        {% if show_organization %}· {{ p.organization.short_name_ru }}{% endif %}
+                    </div>
+                </td>
+                <td data-label="Текущий договор">
+                    {% if c %}
+                    <a href="{% url 'gpd:detail' c.pk %}">{{ c.contract_template.counterparty|default:'Договор' }} · {{ c.start_date|date:'d.m' }}—{{ c.end_date|date:'d.m.Y' }}</a>
+                    <div><span class="gpd-badge gpd-badge-{{ c.deadline_code }}">{{ c.deadline_state }}</span></div>
+                    {% else %}<span class="text-muted">нет договоров</span>{% endif %}
+                </td>
+                <td data-label="Договоров">{% if p.contracts_total %}<a href="{% url 'gpd:index' %}?q={{ p.full_name_nominative|urlencode }}">{{ p.contracts_total }}</a>{% else %}0{% endif %}</td>
+                <td data-label="Медосмотр">
+                    <form class="gpd-medical" method="post" action="{% url 'gpd:contractor_medical' p.pk %}">
+                        {% csrf_token %}
+                        <span class="gpd-badge gpd-badge-{{ row.medical.0 }} js-medical-state">🏥 {{ row.medical.1 }}</span>
+                        <div class="gpd-medical-input">
+                            <input class="form-control form-control-sm" type="date" name="date" max="{{ today|date:'Y-m-d' }}" aria-label="Дата прохождения медосмотра" title="Дата прохождения медосмотра">
+                            {% if not p.medical_records %}
+                            <select class="form-select form-select-sm js-factor" name="harmful_factor" aria-label="Вредный фактор" title="По какому фактору медосмотр (у должности факторов нет)">
+                                <option value="">Фактор…</option>
+                                {% for factor in factors %}<option value="{{ factor.pk }}">{{ factor.short_name }}</option>{% endfor %}
+                            </select>
+                            {% endif %}
+                            <button class="btn btn-outline-primary btn-sm" type="submit" title="Записать дату прохождения">💾</button>
+                        </div>
+                        <div class="gpd-medical-msg small"></div>
+                    </form>
+                </td>
+                <td class="td-acts"><div class="gpd-actions justify-content-end">
+                    <a class="btn btn-success btn-sm" href="{% url 'gpd:create' %}?employee={{ p.pk }}" title="Новый договор с этим подрядчиком">➕ Договор</a>
+                    {% if c %}<a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:documents' c.pk %}" title="Документы по текущему договору">📄 Документы</a>{% endif %}
+                    <a class="btn btn-outline-secondary btn-sm" href="{% url 'directory:employees:employee_update' p.pk %}" title="Изменить карточку и реквизиты">✏️</a>
+                </div></td>
+            </tr>
+            {% endwith %}{% empty %}
+            <tr><td colspan="5" class="text-muted">Подрядчиков не найдено. Их можно добавить кнопкой «💾 Сохранить подрядчика в справочник» в форме договора.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+
+        {% if page.has_other_pages %}
+        <nav class="gpd-pagination" aria-label="Страницы">
+            {% if page.has_previous %}<a href="?{{ querystring }}&page={{ page.previous_page_number }}">‹</a>{% endif %}
+            {% for number in page.paginator.page_range %}
+                {% if number == page.number %}<span class="current">{{ number }}</span>{% else %}<a href="?{{ querystring }}&page={{ number }}">{{ number }}</a>{% endif %}
+            {% endfor %}
+            {% if page.has_next %}<a href="?{{ querystring }}&page={{ page.next_page_number }}">›</a>{% endif %}
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Дата медосмотра сохраняется прямо из строки, без перехода на другую страницу
+document.querySelectorAll('.gpd-medical').forEach(form => {
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const message = form.querySelector('.gpd-medical-msg');
+        const button = form.querySelector('button');
+        button.disabled = true;
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+            const result = await response.json();
+            if (!response.ok) {
+                message.textContent = result.error;
+                message.className = 'gpd-medical-msg small text-danger';
+                if (result.need_factor) form.querySelector('.js-factor')?.focus();
+                return;
+            }
+            const state = form.querySelector('.js-medical-state');
+            state.textContent = '🏥 ' + result.label;
+            state.className = 'gpd-badge gpd-badge-' + result.code + ' js-medical-state';
+            form.querySelector('.js-factor')?.remove();
+            form.querySelector('input[type=date]').value = '';
+            message.textContent = '✅ Пройден ' + result.date + ' (' + result.factors + ')';
+            message.className = 'gpd-medical-msg small text-success';
+        } catch (error) {
+            message.textContent = 'Не удалось сохранить. Обновите страницу.';
+            message.className = 'gpd-medical-msg small text-danger';
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
+</script>
+{% endblock %}

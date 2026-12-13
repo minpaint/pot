@@ -1,0 +1,5 @@
+<nav class="gpd-tabs" aria-label="Разделы договоров подряда">
+    <a class="gpd-tab-btn{% if active_tab == 'contractors' %} active{% endif %}" href="{% url 'gpd:contractors' %}">👷 Подрядчики</a>
+    <a class="gpd-tab-btn{% if active_tab == 'contracts' %} active{% endif %}" href="{% url 'gpd:index' %}">📋 Договоры подряда</a>
+    <a class="gpd-tab-btn{% if active_tab == 'templates' %} active{% endif %}" href="{% url 'gpd:settings' %}">📄 Образцы договоров</a>
+</nav>

@@ -4,7 +4,7 @@
     <header class="gpd-header"><h1>📄 {{ contract.contractor_name }}</h1><a class="btn btn-outline-light btn-sm" href="{% url 'gpd:index' %}">← Реестр</a></header>
     <div class="gpd-body">
         {% if missing or not contract.contract_template %}
-        <div class="gpd-warning">⚠️ Чтобы выгружать документы Word, {% if not contract.contract_template %}выберите образец договора{% if missing %}, а также {% endif %}{% endif %}{% if missing %}заполните: {{ missing|join:', ' }}{% endif %} — <a href="{% url 'gpd:settings' %}?org={{ contract.organization_id }}">⚙️ Настройки</a>.</div>
+        <div class="gpd-warning">⚠️ Чтобы выгружать документы Word, {% if not contract.contract_template %}выберите образец договора{% if missing %}, а также {% endif %}{% endif %}{% if missing %}заполните: {{ missing|join:', ' }}{% endif %} — <a href="{% url 'gpd:settings' %}?org={{ contract.organization_id }}">📄 Образцы договоров</a>.</div>
         {% endif %}
         <div class="row g-3 mb-3">
             <div class="col-md-3"><div class="text-muted small">Договор</div><strong>{{ contract.number|default:'б/н' }} от {{ contract.signed_date|date:'d.m.Y' }}</strong></div>
@@ -13,7 +13,7 @@
             <div class="col-md-3"><div class="text-muted small">Состояние</div><strong>{{ contract.deadline_state }}</strong></div>
         </div>
         <div class="gpd-actions">
-            <a class="btn btn-primary btn-sm" href="{% url 'gpd:document' contract.pk %}">⬇ Скачать договор Word</a>
+            <a class="btn btn-success btn-sm" href="{% url 'gpd:documents' contract.pk %}">📄 Документы</a><a class="btn btn-primary btn-sm" href="{% url 'gpd:document' contract.pk %}">⬇ Скачать договор Word</a>
             <a class="btn btn-outline-primary btn-sm" href="{% url 'gpd:edit' contract.pk %}">✏️ Изменить</a>
             <a class="btn btn-success btn-sm" href="{% url 'gpd:act_create' contract.pk %}">➕ Составить акт</a>
         </div>

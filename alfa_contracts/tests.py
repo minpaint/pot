@@ -411,3 +411,107 @@ class GpdContractsTests(TestCase):
             'status': 'draft', 'contractor_name': 'Имя',
         })
         self.assertIn('net', response.context['form'].errors)
+
+    def test_manual_contractor_name_is_linked_to_employee(self):
+        self.client.force_login(self.alfa)
+        response = self.client.post(reverse('gpd:create'), {
+            'organization': self.org.pk, 'contract_template': self.ozon.pk, 'number': 'Р-9',
+            'signed_date': '2026-01-01', 'start_date': '2026-01-02', 'end_date': '2026-01-31',
+            'status': 'draft', 'contractor_name': 'Ручной Подрядчик', 'phone': '555', 'net': '10',
+        })
+        self.assertEqual(response.status_code, 302)
+        contract = Contract.objects.get(number='Р-9')
+        self.assertIsNotNone(contract.employee)
+        self.assertEqual(
+            (contract.employee.full_name_nominative, contract.employee.contract_type, contract.employee.phone),
+            ('Ручной Подрядчик', 'contractor', '555'),
+        )
+
+    def make_contractor(self, name='Сидоров Подрядчик'):
+        position = Position.objects.get_or_create(organization=self.org, position_name='Подрядчик')[0]
+        return Employee.objects.create(
+            organization=self.org, position=position, full_name_nominative=name, contract_type='contractor',
+        )
+
+    def test_contractors_tab_filters_and_profile_block(self):
+        person = self.make_contractor()
+        idle = self.make_contractor('Без Договора')
+        Contract.objects.filter(pk=self.contract.pk).update(
+            employee=person, start_date=timezone.localdate() - timedelta(days=1),
+            end_date=timezone.localdate() + timedelta(days=5),
+        )
+        self.client.force_login(self.alfa)
+        url = reverse('gpd:contractors')
+
+        def names(params):
+            return [row['person'].full_name_nominative for row in self.client.get(url, params).context['rows']]
+
+        self.assertEqual(sorted(names({})), ['Без Договора', 'Сидоров Подрядчик'])
+        self.assertEqual(names({'contract': 'active'}), ['Сидоров Подрядчик'])
+        self.assertEqual(names({'contract': 'ending'}), ['Сидоров Подрядчик'])
+        self.assertEqual(names({'contract': 'none'}), ['Без Договора'])
+        self.assertEqual(sorted(names({'medical': 'missing'})), ['Без Договора', 'Сидоров Подрядчик'])
+        response = self.client.get(url)
+        self.assertContains(response, reverse('gpd:documents', args=[self.contract.pk]))
+        self.assertContains(response, f"{reverse('gpd:create')}?employee={idle.pk}")
+        # новый договор с выбранным подрядчиком
+        form = self.client.get(reverse('gpd:create'), {'employee': person.pk}).context['form']
+        self.assertEqual(form.initial['employee'], person.pk)
+        # в профиле сотрудника — блок договоров подряда
+        profile = self.client.get(reverse('directory:employees:employee_profile', args=[person.pk]))
+        self.assertContains(profile, '📋 Договоры подряда')
+        self.assertContains(profile, reverse('gpd:detail', args=[self.contract.pk]))
+
+    def test_medical_date_from_contractor_row(self):
+        from deadline_control.models import HarmfulFactor
+        person = self.make_contractor()
+        factor = HarmfulFactor.objects.create(short_name='Тестовый фактор', full_name='Тестовый фактор', periodicity=12)
+        self.client.force_login(self.alfa)
+        url = reverse('gpd:contractor_medical', args=[person.pk])
+        self.assertEqual(self.client.post(url, {'date': ''}).status_code, 400)
+        future = (timezone.localdate() + timedelta(days=1)).isoformat()
+        self.assertEqual(self.client.post(url, {'date': future}).status_code, 400)
+        # у должности нет факторов — нужно выбрать
+        response = self.client.post(url, {'date': '2026-06-01'})
+        self.assertTrue(response.json()['need_factor'])
+        response = self.client.post(url, {'date': '2026-06-01', 'harmful_factor': factor.pk})
+        self.assertEqual(response.status_code, 200)
+        exam = person.medical_examinations.get()
+        self.assertEqual((str(exam.date_completed), str(exam.next_date)), ('2026-06-01', '2027-06-01'))
+        # повторно фактор не нужен — дата обновляет существующую запись
+        response = self.client.post(url, {'date': '2026-07-01'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(person.medical_examinations.count(), 1)
+        self.assertEqual(str(person.medical_examinations.get().next_date), '2027-07-01')
+        # чужого подрядчика не тронуть
+        other = make_org('Чужая')
+        stranger = Employee.objects.create(
+            organization=other, position=Position.objects.create(organization=other, position_name='П'),
+            full_name_nominative='Чужой', contract_type='contractor',
+        )
+        self.assertEqual(self.client.post(reverse('gpd:contractor_medical', args=[stranger.pk]), {'date': '2026-06-01'}).status_code, 404)
+
+    def test_contract_documents_zip(self):
+        import zipfile
+        self.contract.acts.create(
+            number='5', date=date(2026, 1, 15), period_start=date(2026, 1, 2), period_end=date(2026, 1, 15),
+            description='Сортировка', amount='50.00', amount_words='пятьдесят', result='принято',
+        )
+        self.client.force_login(self.alfa)
+        url = reverse('gpd:documents', args=[self.contract.pk])
+        response = self.client.get(url)
+        self.assertContains(response, 'Акт № 5')
+        self.assertContains(response, 'не связан со справочником')
+        act = self.contract.acts.get()
+        response = self.client.post(url, {'docs': ['contract', f'act-{act.pk}']})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/zip')
+        names = zipfile.ZipFile(BytesIO(response.content)).namelist()
+        self.assertEqual(len(names), 2)
+        self.assertTrue(any(n.startswith('Договор подряда') for n in names))
+        self.assertTrue(any(n.startswith('Акт 5') for n in names))
+        self.assertEqual(self.client.post(url, {}).status_code, 302)
+        # подрядчик из справочника — появляется блок документов по охране труда
+        self.contract.employee = self.make_contractor()
+        self.contract.save()
+        self.assertNotContains(self.client.get(url), 'не связан со справочником')

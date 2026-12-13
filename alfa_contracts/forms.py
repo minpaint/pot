@@ -133,8 +133,16 @@ class ContractForm(OrganizationChoiceMixin, forms.ModelForm):
         }
 
     def save(self, commit=True):
-        contract = super().save(commit)
-        if commit and contract.employee:
+        contract = super().save(commit=False)
+        if commit and not contract.employee_id and contract.organization_id:
+            # ФИО вписано вручную — заводим подрядчика в «Сотрудниках», чтобы договор был связан с ним
+            contract.employee, _ = find_or_create_contractor(contract.organization, contract.contractor_name, {
+                name: getattr(contract, name) for name in ('address', *self.REQUISITES)
+            })
+            contract.contractor_name = contract.employee.full_name_nominative
+        if commit:
+            contract.save()
+            self.save_m2m()
             self.update_employee_card(contract)
         return contract
 
@@ -210,34 +218,39 @@ class ContractorForm(OrganizationChoiceMixin, forms.Form):
     def save(self):
         """Возвращает (сотрудник, создан ли). Повторное нажатие не плодит дубли."""
         data = self.cleaned_data
-        values = {name: data[name] for name in ContractForm.REQUISITES if data[name]}
-        if data['address']:
-            values['place_of_residence'] = data['address']
+        return find_or_create_contractor(
+            data['organization'], data['contractor_name'],
+            {name: data[name] for name in ('address', *ContractForm.REQUISITES)},
+        )
 
-        # тёзки с разными идентификационными номерами — разные люди
-        organization = data['organization']
-        namesakes = contractor_queryset([organization]).filter(
-            full_name_nominative__iexact=data['contractor_name'],
-        )
-        for employee in namesakes:
-            if data['personal_id'] and employee.personal_id and employee.personal_id != data['personal_id']:
-                continue
-            if values:
-                Employee.objects.filter(pk=employee.pk).update(**values)
-            return employee, False
 
-        positions = Position.objects.filter(
-            organization=organization, position_name=self.POSITION_NAME,
-            subdivision=None, department=None,
-        )
-        position = positions.first() or Position.objects.create(
-            organization=organization, position_name=self.POSITION_NAME,
-        )
-        employee = Employee.objects.create(
-            organization=organization, position=position, contract_type='contractor',
-            full_name_nominative=data['contractor_name'], **values,
-        )
-        return employee, True
+def find_or_create_contractor(organization, name, details):
+    """Подрядчик в справочнике сотрудников: находит по ФИО или заводит нового.
+
+    details — address, personal_id, bank_account, phone; пустые значения карточку не меняют.
+    Тёзки с разными идентификационными номерами — разные люди.
+    """
+    values = {key: details.get(key) for key in ContractForm.REQUISITES if details.get(key)}
+    if details.get('address'):
+        values['place_of_residence'] = details['address']
+    personal_id = details.get('personal_id')
+    namesakes = contractor_queryset([organization]).filter(full_name_nominative__iexact=name.strip())
+    for employee in namesakes:
+        if personal_id and employee.personal_id and employee.personal_id != personal_id:
+            continue
+        if values:
+            Employee.objects.filter(pk=employee.pk).update(**values)
+        return employee, False
+
+    position = Position.objects.filter(
+        organization=organization, position_name=ContractorForm.POSITION_NAME,
+        subdivision=None, department=None,
+    ).first() or Position.objects.create(organization=organization, position_name=ContractorForm.POSITION_NAME)
+    employee = Employee.objects.create(
+        organization=organization, position=position, contract_type='contractor',
+        full_name_nominative=name.strip(), **values,
+    )
+    return employee, True
 
 
 class CustomerProfileForm(forms.ModelForm):

@@ -11,11 +11,14 @@ from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 from django.db import transaction
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, Min, OuterRef, Q
+import zipfile
+from io import BytesIO
 
-from . import documents
+from . import documents, ot_documents
 from .forms import (
-    ActForm, ContractForm, ContractorForm, ContractTemplateForm, CustomerProfileForm, user_organizations,
+    ActForm, ContractForm, ContractorForm, ContractTemplateForm, CustomerProfileForm,
+    contractor_queryset, user_organizations,
 )
 from .models import Act, Contract, ContractTemplate, CustomerProfile
 
@@ -119,7 +122,7 @@ def index(request):
         ).exclude(counterparty='').order_by('counterparty').values_list('counterparty', flat=True).distinct(),
         'state_filters': STATE_FILTERS, 'querystring': params.urlencode(),
         'has_filters': has_filters,
-        'show_organization': len(organizations) > 1,
+        'show_organization': len(organizations) > 1, 'active_tab': 'contracts',
     })
 
 
@@ -131,6 +134,11 @@ def contract_edit(request, pk=None):
     selected_org = request.session.get('selected_org_id')
     if not contract and selected_org and user_organizations(request.user).filter(pk=selected_org).exists():
         initial['organization'] = selected_org
+    preset = request.GET.get('employee')
+    if not contract and preset and preset.isdigit():
+        employee = contractor_queryset(user_organizations(request.user)).filter(pk=preset).first()
+        if employee:
+            initial.update(employee=employee.pk, organization=employee.organization_id)
     form = ContractForm(request.POST or None, instance=contract, initial=initial, user=request.user)
     if request.method == 'POST' and form.is_valid():
         contract = form.save()
@@ -273,6 +281,7 @@ def settings_view(request):
     return render(request, 'alfa_contracts/settings.html', {
         'form': form, 'organization': organization, 'organizations': organizations,
         'show_organization': len(organizations) > 1, 'profile_saved': bool(profile.pk),
+        'active_tab': 'templates',
         'templates': ContractTemplate.objects.filter(organization=organization).annotate(used=Count('contracts')),
         'variable_groups': [
             ('Заказчик (из реквизитов выше) — в договорах и актах', documents.CUSTOMER_VARIABLES),
@@ -315,3 +324,196 @@ def template_file(request, pk):
     response = FileResponse(template.file.open('rb'), as_attachment=True, filename=f'{template.name}.docx')
     response['Cache-Control'] = 'private, no-store'
     return response
+
+
+MEDICAL_SOON_DAYS = 30
+
+
+def medical_state(next_date, records, today):
+    """(код для бейджа, подпись) состояния медосмотра подрядчика."""
+    if not records:
+        return 'muted', 'не заведён'
+    if not next_date:
+        return 'upcoming', 'нужно пройти'
+    if next_date < today:
+        return 'overdue', f'просрочен с {next_date:%d.%m.%Y}'
+    if next_date <= today + timedelta(days=MEDICAL_SOON_DAYS):
+        return 'upcoming', f'до {next_date:%d.%m.%Y}'
+    return 'active', f'до {next_date:%d.%m.%Y}'
+
+
+def current_contracts(employees, today):
+    """Для каждого подрядчика — действующий договор, а если его нет, последний по сроку."""
+    result = {}
+    contracts = Contract.objects.filter(employee__in=employees).select_related('contract_template').order_by('end_date')
+    for contract in contracts:
+        active = contract.status == 'signed' and contract.start_date <= today <= contract.end_date
+        chosen = result.get(contract.employee_id)
+        chosen_active = chosen and chosen.status == 'signed' and chosen.start_date <= today <= chosen.end_date
+        if active or not chosen_active:
+            result[contract.employee_id] = contract
+    return result
+
+
+@gpd_access
+def contractors(request):
+    today = timezone.localdate()
+    organizations = user_organizations(request.user)
+    active_contract = Contract.objects.filter(
+        employee=OuterRef('pk'), status='signed', start_date__lte=today, end_date__gte=today,
+    )
+    ending_contract = active_contract.filter(end_date__lte=today + timedelta(days=UPCOMING_DAYS))
+    live_exams = Q(medical_examinations__is_disabled=False)
+    people = contractor_queryset(organizations).select_related('organization', 'position').annotate(
+        contracts_total=Count('alfa_contracts', distinct=True),
+        medical_next=Min('medical_examinations__next_date', filter=live_exams),
+        medical_records=Count('medical_examinations', filter=live_exams, distinct=True),
+        has_active=Exists(active_contract), is_ending=Exists(ending_contract),
+    )
+    f = {
+        'q': request.GET.get('q', '').strip(),
+        'contract': request.GET.get('contract', ''),
+        'medical': request.GET.get('medical', ''),
+    }
+    if f['q']:
+        people = people.filter(
+            Q(full_name_nominative__icontains=f['q']) | Q(phone__icontains=f['q'])
+            | Q(personal_id__icontains=f['q'])
+        )
+    people = {
+        'active': lambda: people.filter(has_active=True),
+        'ending': lambda: people.filter(is_ending=True),
+        'none': lambda: people.filter(has_active=False),
+    }.get(f['contract'], lambda: people)()
+    people = {
+        'overdue': lambda: people.filter(medical_next__lt=today),
+        'soon': lambda: people.filter(medical_next__gte=today, medical_next__lte=today + timedelta(days=MEDICAL_SOON_DAYS)),
+        'missing': lambda: people.filter(Q(medical_records=0) | Q(medical_next__isnull=True)),
+    }.get(f['medical'], lambda: people)()
+
+    page = Paginator(people, 50).get_page(request.GET.get('page'))
+    current = current_contracts(page.object_list, today)
+    rows = []
+    for person in page.object_list:
+        contract = current.get(person.pk)
+        rows.append({
+            'person': person, 'contract': contract,
+            'contract_active': bool(contract and contract.status == 'signed' and contract.start_date <= today <= contract.end_date),
+            'medical': medical_state(person.medical_next, person.medical_records, today),
+            'requisites_ok': bool(person.personal_id and person.bank_account),
+        })
+    params = request.GET.copy()
+    params.pop('page', None)
+    from deadline_control.models import HarmfulFactor
+    return render(request, 'alfa_contracts/contractors.html', {
+        'rows': rows, 'page': page, 'f': f, 'querystring': params.urlencode(),
+        'has_filters': any(f.values()), 'today': today,
+        'factors': HarmfulFactor.objects.order_by('short_name'),
+        'show_organization': len(organizations) > 1, 'active_tab': 'contractors',
+    })
+
+
+@gpd_access
+@require_POST
+def contractor_medical(request, pk):
+    """Дата прохождения медосмотра из строки подрядчика — в общую систему медосмотров."""
+    from deadline_control.models import EmployeeMedicalExamination, HarmfulFactor
+    from directory.signals import get_harmful_factors_for_position
+
+    employee = get_object_or_404(contractor_queryset(user_organizations(request.user)), pk=pk)
+    exam_date = parse_date(request.POST.get('date'))
+    today = timezone.localdate()
+    if not exam_date:
+        return JsonResponse({'error': 'Укажите дату медосмотра.'}, status=400)
+    if exam_date > today:
+        return JsonResponse({'error': 'Дата медосмотра не может быть в будущем.'}, status=400)
+
+    with transaction.atomic():
+        # Факторы должности — как при массовом вводе дат в разделе «Медосмотры»
+        for factor in get_harmful_factors_for_position(employee.position):
+            EmployeeMedicalExamination.objects.get_or_create(employee=employee, harmful_factor=factor)
+        exams = list(employee.medical_examinations.filter(is_disabled=False).select_related('harmful_factor'))
+        if not exams:
+            factor_id = request.POST.get('harmful_factor', '')
+            factor = HarmfulFactor.objects.filter(pk=factor_id).first() if factor_id.isdigit() else None
+            if not factor:
+                return JsonResponse({
+                    'error': 'У должности нет вредных факторов — выберите, по какому фактору медосмотр.',
+                    'need_factor': True,
+                }, status=400)
+            exams = [EmployeeMedicalExamination.objects.create(employee=employee, harmful_factor=factor)]
+        for exam in exams:
+            exam.perform_examination(exam_date)
+
+    next_date = min(exam.next_date for exam in exams if exam.next_date)
+    code, label = medical_state(next_date, len(exams), today)
+    return JsonResponse({
+        'code': code, 'label': label, 'date': exam_date.strftime('%d.%m.%Y'),
+        'factors': ', '.join(exam.harmful_factor.short_name for exam in exams),
+    })
+
+
+@gpd_access
+def contract_documents(request, pk):
+    """Пакет документов по договору: договор, акты и документы по охране труда подрядчика."""
+    contract = get_object_or_404(
+        user_contracts(request).select_related('contract_template', 'employee__position', 'organization'), pk=pk,
+    )
+    acts = list(contract.acts.all())
+    employee = contract.employee
+    ot_items = []
+    if employee:
+        selected = ot_documents.auto_selected(employee)
+        ot_items = [(code, name, code in selected) for code, name in ot_documents.ot_choices()]
+
+    if request.method == 'POST':
+        chosen = set(request.POST.getlist('docs'))
+        problem = None
+        files, errors = [], []
+        customer = CustomerProfile.objects.filter(organization=contract.organization).first()
+        if 'contract' in chosen:
+            problem = setup_problem(request, contract, contract.contract_template)
+            if not problem:
+                files.append((documents.render(contract.contract_template, documents.contract_values(contract, customer)),
+                              f'Договор подряда {contract.number or "б-н"}.docx'))
+        act_ids = {int(value[4:]) for value in chosen if value.startswith('act-') and value[4:].isdigit()}
+        if act_ids:
+            template = act_template(contract.organization)
+            problem = problem or setup_problem(request, contract, template)
+            if not problem:
+                for act in acts:
+                    if act.pk in act_ids:
+                        files.append((documents.render(template, documents.act_values(act, customer)),
+                                      f'Акт {act.number or "б-н"} от {act.date:%d.%m.%Y}.docx'))
+        ot_codes = [value[3:] for value in chosen if value.startswith('ot-')]
+        if employee and ot_codes:
+            ot_files, errors = ot_documents.generate(employee, ot_codes, request.user)
+            files.extend(ot_files)
+        if not files:
+            if not problem:
+                messages.error(request, 'Не выбрано ни одного документа или их не удалось сформировать.')
+            return redirect('gpd:documents', pk=contract.pk)
+        if errors:
+            # архив всё равно отдаём; о пропущенных документах сообщим на странице
+            messages.warning(request, 'Не удалось сформировать: ' + ', '.join(errors))
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+            used = set()
+            for content, filename in files:
+                name, n = filename, 2
+                while name in used:
+                    stem, dot, ext = filename.rpartition('.')
+                    name, n = f'{stem} ({n}).{ext}', n + 1
+                used.add(name)
+                archive.writestr(name, content)
+        response = HttpResponse(buffer.getvalue(), content_type='application/zip')
+        response['Content-Disposition'] = content_disposition_header(
+            True, f'Документы {contract.contractor_name}.zip',
+        )
+        response['Cache-Control'] = 'private, no-store'
+        return response
+
+    return render(request, 'alfa_contracts/documents.html', {
+        'contract': contract, 'acts': acts, 'employee': employee, 'ot_items': ot_items,
+        'missing': missing_setup(contract.organization),
+    })
